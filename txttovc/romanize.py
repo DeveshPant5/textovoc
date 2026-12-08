@@ -65,6 +65,23 @@ WORDS = {
     "व्हाट्सएप": "WhatsApp", "यूट्यूब": "YouTube", "गूगल": "Google", "फिल्म": "film",
     "फ़िल्म": "film", "फ्री": "free", "फ़्री": "free", "फ्रेंड": "friend", "फ़्रेंड": "friend",
     "फैमिली": "family", "फ़ैमिली": "family", "ऑफर": "offer", "ऑफ़र": "offer",
+    # studies
+    "क्वेश्चन": "question", "क्वेशन": "question", "आंसर": "answer", "इक्वेशन": "equation",
+    "एक्वेशन": "equation", "डिफरेंशियल": "differential", "डिफेरेंशियल": "differential",
+    "डिफेरेंशल": "differential", "डिफरेंशल": "differential", "डिफ्रेंशियल": "differential",
+    "इंटीग्रेशन": "integration", "सॉल्व": "solve", "सॉल्व्ड": "solved", "प्रॉब्लम": "problem",
+    "प्रॉब्लेम": "problem", "एग्जाम": "exam", "एक्जाम": "exam", "टेस्ट": "test",
+    "असाइनमेंट": "assignment", "चैप्टर": "chapter", "सिलेबस": "syllabus", "नोट": "note",
+    "लेक्चर": "lecture", "टीचर": "teacher", "मैम": "ma'am", "मैथ्स": "maths", "मैथ": "math",
+    "फिजिक्स": "physics", "केमिस्ट्री": "chemistry", "सेमेस्टर": "semester", "मार्क": "mark",
+    "रिजल्ट": "result", "प्रैक्टिस": "practice", "टॉपिक": "topic", "फॉर्मूला": "formula",
+    "मेथड": "method", "एग्जांपल": "example", "एग्जाम्पल": "example", "पेपर": "paper",
+    "बुक": "book", "डाउट": "doubt", "कॉन्सेप्ट": "concept", "बेसिक": "basic", "लेवल": "level",
+    "पॉइंट": "point", "नंबर": "number", "ग्राफ": "graph", "फंक्शन": "function",
+    "मैट्रिक्स": "matrix", "इंजीनियरिंग": "engineering", "यूनिवर्सिटी": "university",
+    "हॉस्टल": "hostel", "इंटरव्यू": "interview", "जॉब": "job", "इंटर्नशिप": "internship",
+    "कंपनी": "company", "प्लेसमेंट": "placement", "पीडीई": "PDE", "ओडीई": "ODE",
+    "पीडीएफ": "PDF",
 }
 
 # Whisper spells the same word in several ways (फ़ाइल / फाइल, डिफरेंशियल / डिफ़रेन्शियल):
