@@ -111,6 +111,25 @@ WORDS = {
     "इंग्लिश": "English", "हिंदी": "Hindi", "हिंग्लिश": "Hinglish",
 }
 
+# Everyday Hindi words. Finding them in what Whisper wrote means the speech
+# really was Hindi, not English written in Hindi letters. Left out: words that
+# English also makes (से "say", की "key", इस "is", हर "her", ही "he", बस "bus",
+# और "or", दी/दे "the", आई "I", ये "yeah", जो "Joe", सब "sub", मिल "meal", काम "calm").
+COMMON_HINDI = set("""
+    है हैं था थी थे हो होगा होगी होंगे हूँ हूं होता होती होते
+    मैं मेरा मेरी मेरे मुझे मुझको तू तुम तुम्हारा तुम्हारी तुम्हारे तुम्हें तेरा तेरी तेरे तुझे
+    आप आपका आपकी आपके आपको हम हमारा हमारी हमारे हमें वह वो उसका उसकी उसके उसे
+    उसको उन्हें उनका उनकी इसका इसकी इसके इसे इसको कोई कुछ सबको खुद अपना अपनी अपने
+    में को का के ने पर तक साथ लिए बारे वाला वाली वाले
+    नहीं मत क्या क्यों कैसे कैसा कैसी कहाँ कहां कब कौन कितना कितनी कितने
+    कर करो करना करता करती करते किया करेगा करेगी करूँगा करूंगा करने करके करें
+    रहा रही रहे रह गया गई गए दिया लिया जा जाओ जाना जाता जाती जाएगा आओ आना आया आता
+    चल चलो देख देखो देखा बता बताओ बोल बोलो सकता सकती सकते चाहिए लगेगा लगता लगा मिला
+    भी अभी अब फिर बहुत थोड़ा थोड़ी ज्यादा यहाँ यहां वहाँ वहां आज कल जब तब अगर लेकिन क्योंकि
+    मतलब अच्छा अच्छी ठीक हाँ हां जी यार भाई सही पता बात घर
+    नमस्ते नमस्कार धन्यवाद शुक्रिया
+""".split())
+
 # Whisper spells the same word in several ways (फ़ाइल / फाइल, डिफरेंशियल / डिफ़रेन्शियल):
 # look words up with those small differences ignored.
 _FOLD = str.maketrans({"\u093c": None,  # nukta
@@ -127,6 +146,7 @@ def _key(word: str) -> str:
 LOOKUP: dict[str, str] = {}
 for _k, _v in WORDS.items():
     LOOKUP.setdefault(_key(_k), _v)
+_HINDI_KEYS = {_key(w) for w in COMMON_HINDI}
 
 
 def _known(word: str) -> str | None:
@@ -267,6 +287,12 @@ def _word(word: str) -> str:
 
 def has_devanagari(text: str) -> bool:
     return bool(_DEVANAGARI_WORD.search(text))
+
+
+def count_hindi_words(text: str) -> tuple[int, int]:
+    """(everyday Hindi words, all words) in ``text``."""
+    words = re.findall(r"[ऀ-ॣॱ-ॿ]+|[^\W\d_]+", unicodedata.normalize("NFC", text))
+    return sum(_key(w) in _HINDI_KEYS for w in words), len(words)
 
 
 def romanize(text: str) -> str:

@@ -85,8 +85,10 @@ class FakeTranscriber:
         pass
 
     def transcribe(self, audio, prompt="", vad_filter=False, language=None):
-        self.prompts.append(prompt)
-        return Transcript(self.texts.pop(0), len(audio) / SAMPLE_RATE, 0.01, 0.01, -0.2, "en")
+        if language is None:  # a new phrase; a forced language re-reads the last one
+            self.prompts.append(prompt)
+            self.last = self.texts.pop(0)
+        return Transcript(self.last, len(audio) / SAMPLE_RATE, 0.01, 0.01, -0.2, language or "en")
 
 
 class FakeKeyboard:

@@ -2,9 +2,10 @@
 
 import pytest
 
-from txttovc import commands, config
+from txttovc import commands, config, translate
 from txttovc.commands import Special
-from txttovc.romanize import romanize
+from txttovc.romanize import count_hindi_words, romanize
+from txttovc.stt import Transcript
 
 from test_language import make, say, typed
 from test_pipeline import wait_idle
@@ -134,3 +135,87 @@ def test_save_setting_keeps_comments(tmp_path):
     config.save_setting("behavior", "output", "hindi", path)
     cfg = config.load(path)
     assert cfg.behavior.output == "hindi" and cfg.behavior.mode == "batch"
+
+
+# ------------------------------------- Hindi that Whisper labels as English
+def _t(text, logprob, language):
+    return Transcript(text, 2.0, 0.5, 0.05, logprob, language)
+
+
+@pytest.mark.parametrize("hindi, hindi_lp, english, english_lp, is_hindi", [
+    # real large-v3-turbo output; Hindi audio that it labelled English
+    ("वाइ मेरा लेप्टोब का चार्जर अपस्मेर कया", -0.44, "Why make a laptop car charger off this mirror guy?",
+     -0.51, True),
+    ("ही इसे इगलिश सी क्रेमे कि ता इम लगेगा", -0.38, "He does a English secret make it a time logger.",
+     -0.65, True),
+    ("हाट इग है", -0.42, "Heartache, hey.", -0.58, True),
+    ("राइमिर परे पस्टे लीडरम लीक है", -0.54, "Right here, baby, pastely, drum league, hey.", -0.95, True),
+    ("IPDD or ODDK कमेशन साल्म कर देह", -0.67, "I PDD or ODD kick missions on Karniha.", -0.78, True),
+    ("राजवीर तेरे पास टेलीग्राम लिंक है", -0.6, "Rajveer, you have a Telegram link.", -0.3, True),
+    # ...and English audio read as Hindi
+    ("Can you open Google Chrome for me?", -0.32, "Can you open Google Chrome for me?", -0.08, False),
+    ("राज वेर, संट मी अटेलीडराम लिंग", -0.63, "Rajveer, send me the Telegram link.", -0.28, False),
+    ("सिलेक तोल", -0.51, "Select all.", -0.40, False),
+    ("स्टे काम, से इट अगेन", -0.5, "Stay calm, say it again.", -0.2, False),
+])
+def test_really_hindi(hindi, hindi_lp, english, english_lp, is_hindi):
+    assert translate.really_hindi(_t(hindi, hindi_lp, "hi"), _t(english, english_lp, "en")) is is_hindi
+
+
+def test_count_hindi_words():
+    assert count_hindi_words("मैं कल आऊँगा, तुम कहाँ हो?") == (5, 6)
+    assert count_hindi_words("IPDD or ODDK कमेशन साल्म कर देह") == (1, 7)
+    assert count_hindi_words("की से इस") == (0, 3)  # also English: "key", "say", "is"
+
+
+MISHEARD = ("Rajveer, you have a Telegram link.", "en", "", "राजवीर तेरे पास टेलीग्राम लिंक है।")
+
+
+@pytest.mark.parametrize("output, expected", [
+    ("hinglish", "Rajvir tere paas Telegram link hai."),
+    ("hindi", "राजवीर तेरे पास टेलीग्राम लिंक है।"),
+])
+def test_hindi_labelled_english_is_not_translated(output, expected):
+    engine, kb, clip = make([MISHEARD], output=output)
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == expected
+    assert engine.transcriber.calls == [(0, None), (0, "hi")]
+    engine.shutdown()
+
+
+def test_english_speech_is_read_as_hindi_but_stays_english():
+    engine, kb, clip = make([("Can you open the PDF?", "en", "")], output="hinglish")
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "Can you open the PDF?"
+    assert engine.transcriber.calls == [(0, None), (0, "hi")]
+    engine.shutdown()
+
+
+def test_english_mode_does_not_double_check():
+    engine, kb, clip = make([MISHEARD], output="english")
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "Rajveer, you have a Telegram link."
+    assert engine.transcriber.calls == [(0, "en")]
+    engine.shutdown()
+
+
+def test_forced_language_is_respected():
+    engine, kb, clip = make([MISHEARD], output="hinglish")
+    engine.cfg.stt.language = "en"
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "Rajveer, you have a Telegram link."
+    engine.shutdown()
+
+
+def test_mislabelled_hindi_with_request_uses_the_english_reading():
+    engine, kb, clip = make([("I will come tomorrow, convert it into English.", "en", "",
+                              "मैं कल आऊँगा, इसे इंग्लिश में कन्वर्ट करो।")], output="hinglish")
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I will come tomorrow."
+    assert engine.transcriber.calls == [(0, None), (0, "hi")]  # no third reading
+    engine.shutdown()

@@ -59,6 +59,8 @@ You can also switch by saying **"Hinglish mode"**, **"Hindi mode"** or **"Englis
 
 Hinglish spelling is worked out by rules plus a list of common words (`main`, `nahi`, `hoon`, `kyun`, `phone`, …), so a rare word can come out spelled oddly.
 
+Whisper sometimes labels Hindi with English words mixed in as English, and reading Hindi as English translates it. So in Hinglish and हिंदी, a phrase Whisper calls English is also read as Hindi, and typed as Hindi if it really was Hindi. Because of this check, English phrases take about half a second longer.
+
 In Hinglish or हिंदी, you can still get **English** for one phrase by ending it with a request:
 
 | Say | Result |

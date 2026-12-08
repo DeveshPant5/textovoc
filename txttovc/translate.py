@@ -16,7 +16,7 @@ import numpy as np
 
 from . import textproc
 from .config import Config
-from .romanize import romanize
+from .romanize import count_hindi_words, has_devanagari, romanize
 from .stt import Transcript
 
 log = logging.getLogger(__name__)
@@ -120,8 +120,10 @@ class Heard:
     spoken: str = ""  # the cleaned transcript in the script Whisper wrote it in
 
 
-def to_english(transcriber, audio: np.ndarray, cfg: Config, vad_filter: bool = False) -> str:
-    t = transcriber.transcribe(audio, prompt="", vad_filter=vad_filter, language="en")
+def to_english(transcriber, audio: np.ndarray, cfg: Config, vad_filter: bool = False,
+               english: Transcript | None = None) -> str:
+    """The phrase in English. ``english``: an English reading of it we already have."""
+    t = english or transcriber.transcribe(audio, prompt="", vad_filter=vad_filter, language="en")
     text = textproc.clean(t.text, fillers=cfg.behavior.remove_fillers)
     text = strip_request(text, cfg.behavior.english_triggers)
     log.info("in English (%.2fs): %r", t.elapsed, text)
@@ -145,6 +147,19 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
             log.info("ignored (probably not speech): %r", t.text)
         return None
 
+    # Whisper often labels Hindi mixed with English words as English, and
+    # reading Hindi speech as English translates it. Read it as Hindi too.
+    english_reading = None
+    if (output != "english" and t.language == "en" and not cfg.stt.language
+            and "hi" in cfg.stt.languages):
+        hindi = transcriber.transcribe(audio, prompt=prompt, vad_filter=vad_filter, language="hi")
+        if really_hindi(hindi, t):
+            log.info("labelled English but it's Hindi (%.2fs): %r", hindi.elapsed, hindi.text)
+            english_reading, t = t, hindi
+            text = textproc.clean(t.text, fillers=cfg.behavior.remove_fillers)
+        else:
+            log.info("English confirmed (%.2fs; as Hindi: %r)", hindi.elapsed, hindi.text)
+
     if output == "english":  # already English; just drop a spoken "convert into English"
         rest = strip_request(text, cfg.behavior.english_triggers)
         asked = rest != text
@@ -158,11 +173,31 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
         return Heard("", t.language, True, t, text)
     if t.language == "en":
         return Heard(_finish_sentence(rest), "en", True, t, text)
-    english = to_english(transcriber, audio, cfg, vad_filter)
+    english = to_english(transcriber, audio, cfg, vad_filter, english_reading)
     if not english:
         log.warning("couldn't get an English version; typing it as spoken")
         return Heard(_as_output(rest, t.language, output), t.language, True, t, text)
     return Heard(english, "en", True, t, text)
+
+
+HINDI_SHARE = 0.2  # this share of everyday Hindi words (है, मेरा, का, ...) means Hindi
+
+
+def really_hindi(hindi: Transcript, english: Transcript) -> bool:
+    """Whisper labelled a phrase English. Given the same audio read as Hindi
+    and as English, was it Hindi after all?
+
+    Told to write Hindi, Whisper still writes real English speech in English
+    letters, or spells it out in Hindi letters ("सिलेक तोल") with less
+    confidence than its English reading. Real Hindi speech comes out as Hindi
+    words, read more confidently than the English (which is a translation).
+    """
+    if not has_devanagari(hindi.text):
+        return False
+    common, total = count_hindi_words(hindi.text)
+    if common and common >= HINDI_SHARE * total:
+        return True
+    return hindi.avg_logprob > english.avg_logprob
 
 
 def _as_output(text: str, language: str, output: str) -> str:

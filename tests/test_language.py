@@ -91,7 +91,8 @@ def test_config_languages():
 # -------------------------------------------------------------------- engine
 class FakeBilingualWhisper:
     """Each phrase's audio carries its index in its loudness. ``phrases[i]`` is
-    (text as heard, language, text when forced to English)."""
+    (text as heard, language, text when forced to English[, text when forced
+    to Hindi]). The last one is for Hindi that Whisper mislabels as English."""
 
     def __init__(self, phrases):
         self.phrases = phrases
@@ -103,9 +104,13 @@ class FakeBilingualWhisper:
 
     def transcribe(self, audio, prompt="", vad_filter=False, language=None):
         i = round((float(audio.max()) - 0.1) / 0.01)
-        heard, lang, english = self.phrases[i]
+        heard, lang, english, *hindi = self.phrases[i]
         self.calls.append((i, language))
-        text = english if language == "en" and lang != "en" else heard
+        text = heard
+        if language == "en" and lang != "en":
+            text = english
+        elif language == "hi" and hindi:
+            text = hindi[0]
         return Transcript(text, len(audio) / SAMPLE_RATE, 0.01, 0.01, -0.2, language or lang)
 
 
