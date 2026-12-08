@@ -70,3 +70,33 @@ In Hinglish or हिंदी, you can still get **English** for one phrase by 
 
 Your own wording goes in `english_triggers` in the settings file, for example `english_triggers = ["english please"]`.
 The English version comes from Whisper itself (it re-reads the same audio in English). It handles everyday sentences well but isn't a full translator.
+
+## Settings
+
+`~/.config/txttovc/config.toml` (tray menu → *Open settings file*). Restart txttovc after editing it. Useful settings:
+
+- `[stt] hotwords = "Devesh, Fedora, Flutter"`: names and jargon Whisper should spell correctly.
+- `[stt] languages = ["hi", "en"]`: the languages to detect between; the first is preferred. To always use one language, set `language = "hi"` (or `"en"`).
+- `[behavior] output = "hinglish"`: what Hindi is typed as (`hinglish`, `hindi` or `english`); the tray's *Type in* choice changes this line.
+- `[behavior] mode = "batch"`: type everything at once when you stop.
+- `[audio] silence_ms = 700`: how long a pause ends a phrase. Raise it if your sentences get split.
+- `[shortcut] action = "hold"`: talk only while holding the shortcut.
+- `[typing] key_delay_ms = 5`: raise it to 10–15 if some app drops characters.
+- `[behavior] voice_wake = true`: keeps the mic on while paused, so saying "start listening" works.
+
+## Starting dictation without the keyboard
+
+**EarPods centre button** (no extra setup): System Settings → Keyboard → Shortcuts.
+1. Open *Media Controller* and remove **Media Play** from "Play/Pause media playback".
+2. Open *Voice typing (txttovc)* → "Start / stop dictation" → add a custom shortcut, then press the EarPods button.
+
+**Razer mouse side button**: System Settings → Mouse → *Configure Extra Buttons…* → set a side button to **Meta+H**.
+
+**Hardware button read directly** (optional, and it allows hold-to-talk with the EarPods button). This gives txttovc read access to *only* the EarPods:
+```bash
+echo 'KERNEL=="event*", SUBSYSTEM=="input", ATTRS{name}=="Apple, Inc. EarPods", TAG+="uaccess"' \
+  | sudo tee /etc/udev/rules.d/70-txttovc-earpods.rules
+sudo udevadm control --reload && sudo udevadm trigger
+```
+Then put this in the settings file: `[hotkey] device = "EarPods"`, `key = "KEY_PLAYPAUSE"`, `action = "toggle"` (or `"hold"`), `grab = true`.
+With `grab = true`, music players stop seeing the button, but the EarPods volume buttons keep working.
