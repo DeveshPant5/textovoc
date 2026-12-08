@@ -107,7 +107,8 @@ WORDS = {
     "प्रोसेस": "process", "स्टार्ट": "start", "फिनिश": "finish", "कंप्लीट": "complete",
     "रेडी": "ready", "चेंज": "change", "चेक": "check", "कन्फर्म": "confirm", "कैंसल": "cancel",
     "पिक": "pick", "ड्रॉप": "drop", "ट्रैफिक": "traffic", "स्टेशन": "station",
-    "एयरपोर्ट": "airport", "फ्लाइट": "flight",
+    "एयरपोर्ट": "airport", "फ्लाइट": "flight", "टेलीग्राम": "Telegram", "आईफोन": "iPhone",
+    "इंग्लिश": "English", "हिंदी": "Hindi", "हिंग्लिश": "Hinglish",
 }
 
 # Whisper spells the same word in several ways (फ़ाइल / फाइल, डिफरेंशियल / डिफ़रेन्शियल):
