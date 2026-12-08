@@ -100,3 +100,15 @@ sudo udevadm control --reload && sudo udevadm trigger
 ```
 Then put this in the settings file: `[hotkey] device = "EarPods"`, `key = "KEY_PLAYPAUSE"`, `action = "toggle"` (or `"hold"`), `grab = true`.
 With `grab = true`, music players stop seeing the button, but the EarPods volume buttons keep working.
+
+## Setup (already done on this laptop)
+
+```bash
+pip install --user uv
+cd ~/Desktop/txttovc
+uv sync                    # Python 3.12 + faster-whisper + CUDA cuBLAS
+.venv/bin/txttovc install  # `txttovc` command, app-menu entries, autostart at login, default settings
+txttovc run                # or log out and back in, or start "Voice Typing" from the app menu
+```
+`txttovc install --no-autostart` skips autostart, and `txttovc uninstall` removes everything `install` added (your settings are kept).
+The Whisper model (about 1.6 GB) downloads on first use and then works offline.
