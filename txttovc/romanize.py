@@ -1,0 +1,227 @@
+"""Hindi in Devanagari -> Hinglish in English letters, the way people chat.
+
+    मैं कल आऊँगा, तुम कहाँ हो?  ->  Main kal aaunga, tum kahan ho?
+
+Rule-based: each letter gets its usual chat spelling, the silent inherent "a"
+is dropped (कल -> kal, समझना -> samajhna), long vowels are doubled only in a
+word's first syllable (आज -> aaj, हमारा -> hamara), and very common words use
+their usual spelling (में -> mein, नहीं -> nahi).
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass
+
+VIRAMA, NUKTA = "्", "़"
+NASALS = {"ँ", "ं"}  # chandrabindu, anusvara
+VISARGA = "ः"
+
+CONSONANTS = {
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "n", "च": "ch", "छ": "chh", "ज": "j",
+    "झ": "jh", "ञ": "n", "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n", "त": "t",
+    "थ": "th", "द": "d", "ध": "dh", "न": "n", "प": "p", "फ": "ph", "ब": "b", "भ": "bh",
+    "म": "m", "य": "y", "र": "r", "ल": "l", "ळ": "l", "व": "v", "श": "sh", "ष": "sh",
+    "स": "s", "ह": "h",
+}
+WITH_NUKTA = {"क": "q", "ख": "kh", "ग": "g", "ज": "z", "ड": "d", "ढ": "dh", "फ": "f", "य": "y"}
+VOWELS = {
+    "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ऋ": "ri", "ए": "e",
+    "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o", "ऍ": "e", "ऎ": "e", "ऒ": "o",
+}
+MATRAS = {
+    "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri", "े": "e", "ै": "ai",
+    "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e", "ॆ": "e", "ॊ": "o",
+}
+DIGITS = {chr(0x966 + i): str(i) for i in range(10)}
+LABIALS = {"p", "ph", "b", "bh", "m", "f"}
+
+# Common words whose usual chat spelling the rules wouldn't produce.
+WORDS = {
+    "में": "mein", "नहीं": "nahi", "नहि": "nahi", "हूँ": "hoon", "हूं": "hoon", "क्यों": "kyun",
+    "क्यूँ": "kyun", "क्यूं": "kyun", "क्योंकि": "kyunki", "यह": "yeh", "वह": "woh", "वो": "wo",
+    "माँ": "maa", "मां": "maa", "हां": "haan", "हाँ": "haan", "वाला": "wala", "वाली": "wali",
+    "वाले": "wale", "वहाँ": "wahan", "वहां": "wahan", "तुम्हें": "tumhe", "उन्हें": "unhe",
+    "हमें": "hume", "इन्हें": "inhe", "चाहिए": "chahiye", "चाहिये": "chahiye", "ज़रूर": "zaroor",
+    "जरूर": "zaroor", "ज़्यादा": "zyada", "ज्यादा": "zyada", "सवाल": "sawal", "जवाब": "jawab",
+    "वैसे": "waise", "वक़्त": "waqt", "वक्त": "waqt", "बहुत": "bahut", "रहा": "raha",
+    "कहाँ": "kahan", "कहां": "kahan", "यहाँ": "yahan", "यहां": "yahan", "जहाँ": "jahan",
+    "मुँह": "muh", "भाई": "bhai", "दिया": "diya", "किया": "kiya", "लिया": "liya", "गया": "gaya",
+    "पिया": "piya", "हुआ": "hua", "हुई": "hui", "हुए": "hue", "कुछ": "kuch", "सच": "sach",
+    "यार": "yaar", "प्यार": "pyaar", "अभी": "abhi", "कभी": "kabhi", "सभी": "sabhi",
+    "शुक्रिया": "shukriya", "धन्यवाद": "dhanyavaad", "ठीक": "theek", "मुझे": "mujhe",
+    "हम": "hum", "पहले": "pehle", "कहना": "kehna", "रहना": "rehna", "बहन": "behen",
+}
+
+# Whisper spells the same word in several ways (फ़ाइल / फाइल, डिफरेंशियल / डिफ़रेन्शियल):
+# look words up with those small differences ignored.
+_FOLD = str.maketrans({"\u093c": None,  # nukta
+                       "ॉ": "ो", "ऑ": "ओ", "ॅ": "े", "ऍ": "ए", "ँ": "ं",
+                       "ी": "ि", "ू": "ु", "ई": "इ", "ऊ": "उ"})
+_HALF_NASAL = re.compile("[नमणङञ]्(?=[क-ह])")  # न्श -> ंश
+
+
+def _key(word: str) -> str:
+    word = unicodedata.normalize("NFC", word)  # NFC splits ज़ into ज + nukta
+    return _HALF_NASAL.sub("ं", word).translate(_FOLD)
+
+
+LOOKUP: dict[str, str] = {}
+for _k, _v in WORDS.items():
+    LOOKUP.setdefault(_key(_k), _v)
+
+
+def _known(word: str) -> str | None:
+    """The dictionary spelling of a word, including English plurals (प्रॉब्लम्स -> problems)."""
+    key = _key(word)
+    if key in LOOKUP:
+        return LOOKUP[key]
+    stems = []
+    if key.endswith("्स"):
+        stems.append(key[:-2])  # नोट्स
+    elif key.endswith("ंस"):  # क्वेश्चन्स, प्रॉब्लम्स (the half न/म was folded to ं)
+        stems += [key[:-2] + "न", key[:-2] + "म"]
+    for stem in stems:
+        if (english := LOOKUP.get(stem)) and english.isascii() and english.islower():
+            return english + "s"
+    return None
+
+_DEVANAGARI_WORD = re.compile(r"[ऀ-ॣॱ-ॿ]+")
+
+
+@dataclass
+class _Unit:
+    cons: str | None  # None for an independent vowel
+    vowel: str  # "a" may be the silent inherent vowel; "" = none
+    inherent: bool = False
+    virama: bool = False
+    independent: bool = False
+    nasal: bool = False
+    visarga: bool = False
+
+
+def _parse(word: str) -> list[_Unit] | None:
+    units: list[_Unit] = []
+    i = 0
+    while i < len(word):
+        ch = word[i]
+        if ch == "ज" and word[i + 1:i + 3] == VIRAMA + "ञ":  # ज्ञ is said "gy"
+            units.append(_Unit("gy", "a", inherent=True))
+            i += 3
+        elif ch in CONSONANTS:
+            cons = CONSONANTS[ch]
+            if word[i + 1:i + 2] == NUKTA:
+                cons = WITH_NUKTA.get(ch, cons)
+                i += 1
+            units.append(_Unit(cons, "a", inherent=True))
+            i += 1
+        elif ch in VOWELS:
+            units.append(_Unit(None, VOWELS[ch], independent=True))
+            i += 1
+            continue
+        elif ch == "ॐ":
+            units.append(_Unit(None, "om", independent=True))
+            i += 1
+            continue
+        elif ch in NASALS and units:
+            units[-1].nasal = True
+            i += 1
+            continue
+        elif ch == VISARGA and units:
+            units[-1].visarga = True
+            i += 1
+            continue
+        else:
+            return None  # something we don't understand: leave the word alone
+        # a consonant was added: its vowel sign, if any
+        nxt = word[i:i + 1]
+        if nxt == VIRAMA:
+            units[-1].vowel, units[-1].inherent, units[-1].virama = "", False, True
+            i += 1
+        elif nxt in MATRAS:
+            units[-1].vowel, units[-1].inherent = MATRAS[nxt], False
+            i += 1
+    return units
+
+
+def _has_vowel(u: _Unit) -> bool:
+    return bool(u.vowel)
+
+
+def _word(word: str) -> str:
+    if known := _known(word):
+        return known
+    units = _parse(word)
+    if not units:
+        return word
+    n = len(units)
+
+    # The inherent "a" is silent at the end of a word (कल -> kal), except after
+    # a cluster ending in r/y/v (मित्र -> mitra, सत्य -> satya).
+    last = units[-1]
+    if n > 1 and last.inherent and not last.nasal:
+        if not (units[-2].virama and last.cons in ("r", "y", "v")):
+            last.vowel = ""
+    # ...and between a vowel and a consonant+vowel (समझना -> samajhna), right to left.
+    for i in range(n - 2, 0, -1):
+        u = units[i]
+        if u.inherent and u.vowel == "a" and not u.nasal:
+            prev, nxt = units[i - 1], units[i + 1]
+            if _has_vowel(prev) and nxt.cons and _has_vowel(nxt):
+                u.vowel = ""
+
+    vowel_units = [i for i, u in enumerate(units) if _has_vowel(u)]
+    first = vowel_units[0] if vowel_units else -1
+    one_syllable = len(vowel_units) == 1
+
+    out = []
+    for i, u in enumerate(units):
+        v = u.vowel
+        word_final = i == n - 1
+        prev_vowel = i > 0 and _has_vowel(units[i - 1])
+        if v == "aa":
+            if u.independent and i == 0:
+                pass  # आज -> aaj, आया -> aaya
+            elif word_final:
+                v = "aa" if one_syllable and u.nasal else "a"  # था -> tha, करना -> karna
+            elif not one_syllable:
+                v = "a"  # खाना -> khana, जाओ -> jao; but काम -> kaam
+        elif v == "ee":
+            v = "ee" if i == first and not word_final else "i"  # ठीक -> theek, पानी -> pani
+        elif v == "oo":
+            v = "oo" if i == first and not word_final else "u"  # दूर -> door, मिलूँगा -> milunga
+        if u.independent and prev_vowel:
+            if u.vowel == "ee":
+                v = "yi"  # गई -> gayi
+            elif u.vowel == "e":
+                v = "ye"  # लिए -> liye
+        piece = (u.cons or "") + v
+        if u.nasal:
+            nxt = units[i + 1] if i + 1 < n else None
+            if nxt is None or nxt.cons != "n":  # मैंने -> maine
+                piece += "m" if nxt is not None and nxt.cons in LABIALS else "n"
+        if u.visarga:
+            piece += "h"
+        out.append(piece)
+    text = "".join(out)
+    return text.replace("chchh", "cch").replace("chch", "cch")  # अच्छा -> accha
+
+
+def has_devanagari(text: str) -> bool:
+    return bool(_DEVANAGARI_WORD.search(text))
+
+
+def romanize(text: str) -> str:
+    """Devanagari words -> English letters; anything else is kept as it is."""
+    if not has_devanagari(text):
+        return text
+    text = unicodedata.normalize("NFC", text)
+    text = _DEVANAGARI_WORD.sub(lambda m: _word(m.group()), text)
+    text = text.replace("॥", ".").replace("।", ".")
+    text = "".join(DIGITS.get(ch, ch) for ch in text)
+    text = re.sub(r"\s+([,.!?;:])", r"\1", text)
+    text = re.sub(r"([.!?])\1+", r"\1", text)
+    # Sentence case, as Whisper writes English
+    text = re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)
+    return text.strip()
