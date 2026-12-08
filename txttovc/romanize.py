@@ -91,6 +91,23 @@ WORDS = {
     "चार्जर": "charger", "बैटरी": "battery", "वाईफाई": "WiFi", "स्टेटस": "status",
     "ग्रुप": "group", "चैट": "chat", "रिप्लाई": "reply", "सेंड": "send", "शेयर": "share",
     "पोस्ट": "post", "रील": "reel", "स्टोरी": "story", "इंस्टाग्राम": "Instagram",
+    # everyday
+    "एक्चुअली": "actually", "बेसिकली": "basically", "सीरियसली": "seriously", "रियली": "really",
+    "एग्जैक्टली": "exactly", "श्योर": "sure", "प्लान": "plan", "पार्टी": "party",
+    "वीकेंड": "weekend", "बिजी": "busy", "टेंशन": "tension", "आइडिया": "idea", "चांस": "chance",
+    "हेल्प": "help", "रूम": "room", "मार्केट": "market", "शॉप": "shop", "अकाउंट": "account",
+    "पेमेंट": "payment", "डिलीवरी": "delivery", "एड्रेस": "address", "लोकेशन": "location",
+    "वीक": "week", "मंथ": "month", "मिनट": "minute", "सेकंड": "second", "मूवी": "movie",
+    "सीरीज": "series", "एपिसोड": "episode", "गेम": "game", "मैच": "match", "क्रिकेट": "cricket",
+    "जिम": "gym", "गिफ्ट": "gift", "केक": "cake", "डिनर": "dinner", "लंच": "lunch",
+    "ब्रेकफास्ट": "breakfast", "कॉफी": "coffee", "वेलकम": "welcome", "बेस्ट": "best",
+    "नाइस": "nice", "कूल": "cool", "ऑसम": "awesome", "फाइन": "fine", "मूड": "mood",
+    "लाइफ": "life", "फील": "feel", "मिस": "miss", "कॉन्टैक्ट": "contact", "नॉर्मल": "normal",
+    "सिंपल": "simple", "डिफरेंट": "different", "इंपॉर्टेंट": "important", "सिस्टम": "system",
+    "प्रोसेस": "process", "स्टार्ट": "start", "फिनिश": "finish", "कंप्लीट": "complete",
+    "रेडी": "ready", "चेंज": "change", "चेक": "check", "कन्फर्म": "confirm", "कैंसल": "cancel",
+    "पिक": "pick", "ड्रॉप": "drop", "ट्रैफिक": "traffic", "स्टेशन": "station",
+    "एयरपोर्ट": "airport", "फ्लाइट": "flight",
 }
 
 # Whisper spells the same word in several ways (फ़ाइल / फाइल, डिफरेंशियल / डिफ़रेन्शियल):
