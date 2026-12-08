@@ -112,3 +112,39 @@ txttovc run                # or log out and back in, or start "Voice Typing" fro
 ```
 `txttovc install --no-autostart` skips autostart, and `txttovc uninstall` removes everything `install` added (your settings are kept).
 The Whisper model (about 1.6 GB) downloads on first use and then works offline.
+
+## Checks and troubleshooting
+
+| Command | Checks |
+|---|---|
+| `txttovc test-typing` | Click into a text box within 4 s; it types a symbol test line and a Hindi/emoji line. |
+| `txttovc test-mic` | Live mic level and what the speech detector hears. |
+| `txttovc devices` | Microphones, and input devices readable for `[hotkey]`. |
+| `txttovc transcribe file.wav --live` | Shows exactly what would be typed or run for a recording. |
+| `txttovc run --no-gui -v` | Runs in the terminal with detailed logs. |
+
+- **Log file:** `~/.local/state/txttovc/txttovc.log`.
+- **Nothing gets typed:** run `txttovc test-typing`. If it says "no permission to use /dev/uinput", run `echo 'KERNEL=="uinput", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/60-uinput.rules` and reboot.
+- **Wrong symbols get typed:** the virtual keyboard assumes the **US** keyboard layout, which is the one this laptop uses.
+- **Background noise gets typed:** raise `[audio] vad_threshold` to 0.6–0.7.
+- **GPU problems:** set `[stt] device = "cpu"` (it then uses the smaller `small` model, which is slower and less accurate).
+- **Ctrl+V doesn't paste in a terminal:** that's expected. txttovc pastes with Shift+Insert, which works in terminals too.
+
+## Code map
+
+| File | Role |
+|---|---|
+| `txttovc/engine.py` | Pipeline and threads: mic → VAD → Whisper → actions |
+| `txttovc/audio.py` / `vad.py` | Mic capture (16 kHz frames) / Silero speech detection and phrase cutting |
+| `txttovc/stt.py` | faster-whisper (GPU, CPU fallback, offline) |
+| `txttovc/textproc.py` | Cleanup: fillers, invented "Thank you." phrases, "new line", spacing |
+| `txttovc/translate.py` | Hindi/English: the *Type in* choice, the "convert into English" request and the English re-read |
+| `txttovc/romanize.py` | Hindi script → Hinglish (English letters) |
+| `txttovc/commands.py` | Voice command grammar |
+| `txttovc/injector.py` / `keys.py` | `/dev/uinput` virtual keyboard, clipboard paste, US key map |
+| `txttovc/gui.py` | Tray icon, waveform overlay, wiring |
+| `txttovc/kde_shortcut.py` | Meta+H via KDE kglobalaccel (press and release) |
+| `txttovc/hotkey.py` | Optional EarPods or mouse button through evdev |
+| `txttovc/control.py` | Unix socket behind `txttovc toggle` and the other commands |
+
+Tests: `uv run pytest`
