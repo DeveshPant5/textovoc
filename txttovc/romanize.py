@@ -82,6 +82,15 @@ WORDS = {
     "हॉस्टल": "hostel", "इंटरव्यू": "interview", "जॉब": "job", "इंटर्नशिप": "internship",
     "कंपनी": "company", "प्लेसमेंट": "placement", "पीडीई": "PDE", "ओडीई": "ODE",
     "पीडीएफ": "PDF",
+    # tech
+    "कोड": "code", "कोडिंग": "coding", "ऐप": "app", "एप": "app", "सॉफ्टवेयर": "software",
+    "कीबोर्ड": "keyboard", "स्क्रीन": "screen", "फाइल": "file", "फोल्डर": "folder",
+    "डाउनलोड": "download", "अपलोड": "upload", "अपडेट": "update", "इंस्टॉल": "install",
+    "पासवर्ड": "password", "ईमेल": "email", "वेबसाइट": "website", "डेटा": "data", "डाटा": "data",
+    "एरर": "error", "बग": "bug", "क्रोम": "Chrome", "सर्वर": "server", "चार्ज": "charge",
+    "चार्जर": "charger", "बैटरी": "battery", "वाईफाई": "WiFi", "स्टेटस": "status",
+    "ग्रुप": "group", "चैट": "chat", "रिप्लाई": "reply", "सेंड": "send", "शेयर": "share",
+    "पोस्ट": "post", "रील": "reel", "स्टोरी": "story", "इंस्टाग्राम": "Instagram",
 }
 
 # Whisper spells the same word in several ways (फ़ाइल / फाइल, डिफरेंशियल / डिफ़रेन्शियल):
