@@ -1,0 +1,68 @@
+# txttovc settings. Restart txttovc after editing (tray menu -> Quit, then start it again).
+# Every value shown is the default; delete a line to go back to the default.
+
+[audio]
+device = ""              # "" = system default mic; or part of a device name, e.g. "EarPods" (see: txttovc devices)
+vad_threshold = 0.5      # 0..1 — raise it if background noise gets transcribed
+silence_ms = 700         # pause length that ends a phrase (live mode)
+min_speech_ms = 250      # ignore sounds shorter than this
+max_phrase_s = 25.0      # cut a phrase after this long even without a pause
+pre_roll_ms = 300        # keep this much audio from just before you start speaking
+
+[stt]
+model = "large-v3-turbo"         # or "distil-large-v3", "small.en", "medium.en", "large-v3"
+device = "auto"                  # auto | cuda | cpu
+compute_type = "auto"            # auto = int8_float16 on GPU, int8 on CPU
+cpu_fallback_model = "small"     # used when the GPU is not available
+language = ""                    # "" = detect each phrase among `languages`; or force one: "hi", "en"
+languages = ["hi", "en"]         # first = preferred: another wins only if Whisper is 2x more sure of it
+beam_size = 5                   # 1 is faster, 5 is more accurate
+hotwords = ""                    # words Whisper should prefer, e.g. "Devesh, Fedora, KDE, PyTorch"
+initial_prompt = ""
+use_context = true               # give Whisper the previous phrase as context
+
+[typing]
+key_delay_ms = 5.0           # raise to 10–15 if an app drops characters
+paste_non_ascii = true       # Hindi, emoji, accents are pasted through the clipboard
+paste_key = "shift+insert"   # works in GUI apps and terminals
+restore_clipboard = true     # put your old clipboard back after pasting
+
+[behavior]
+mode = "live"                # live = types each phrase when you pause; batch = types everything when you stop
+start_listening = false      # start dictating as soon as txttovc starts
+voice_wake = false           # keep the mic on while paused so "start listening" works
+sounds = true                # start/stop chimes
+overlay = true               # floating pill with waveform while dictating
+remove_fillers = true        # drop "um", "uh", "erm"
+voice_commands = true        # "new line", "select all", "press enter", ...
+spoken_punctuation = false   # say "comma", "period", "question mark" to insert them
+# What Hindi speech is typed as (also: right-click the tray mic > Type in, or say "Hindi mode"):
+#   hinglish = Hindi in English letters ("Main kal aaunga")
+#   hindi    = Hindi script ("मैं कल आऊँगा")
+#   english  = translated to English ("I will come tomorrow")
+output = "hinglish"
+# Say one of these at the END of a phrase to type just that phrase in English.
+# Built in: "convert into English", "translate to English", "इंग्लिश में कन्वर्ट करो",
+# "अंग्रेज़ी में लिखो", "English mein likho", ... Add your own wording here:
+english_triggers = []        # e.g. ["english please", "इंग्लिश वाला"]
+
+[shortcut]
+keys = "Meta+H"              # KDE global shortcut (change it later in System Settings > Shortcuts > txttovc); "" = none
+action = "toggle"            # toggle = press to start, press to stop; hold = talk while holding
+
+[hotkey]
+# A hardware button read directly from /dev/input (needs the udev rule from the README).
+device = ""                  # part of the device name, e.g. "EarPods"; "" = disabled
+key = "KEY_PLAYPAUSE"        # EarPods centre button. Mouse side buttons: "BTN_SIDE" / "BTN_EXTRA"
+action = "toggle"            # toggle | hold
+grab = false                 # stop other apps seeing this device (its other buttons are passed through)
+
+[commands]
+# Your own voice commands: say the phrase on its own to run it.
+# A value is one key combo, or a list of steps (key combos and "type:<text>").
+# "open terminal" = "ctrl+alt+t"
+# "sign off" = ["type:Best regards,", "enter", "type:Devesh"]
+
+[sites]
+# Extra sites for "open <name>" (built in: youtube, google, gmail, github, claude, chatgpt, wikipedia, maps, drive)
+# "news" = "news.ycombinator.com"
