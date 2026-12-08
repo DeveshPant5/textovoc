@@ -1,0 +1,25 @@
+[project]
+name = "txttovc"
+version = "0.1.0"
+description = "Local, system-wide voice typing for Linux (Wayland and X11)"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "faster-whisper>=1.1",
+    "sounddevice>=0.5",
+    "numpy>=1.26",
+    "evdev>=1.7",
+    "PyQt6>=6.6",
+    "nvidia-cublas-cu12>=12.4,<13 ; sys_platform == 'linux'",
+    "av>=12,<16",
+]
+
+[project.scripts]
+txttovc = "txttovc.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
