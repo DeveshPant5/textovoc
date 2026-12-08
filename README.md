@@ -43,3 +43,30 @@ To type a command's words literally, start with "type …" (for example "type se
 | "stop listening" | Stop dictation |
 
 Filler words ("um", "uh") are removed automatically. You can add your own commands and sites in the settings file.
+
+## Hindi and English
+
+Right-click the tray mic and pick **Type in:**
+
+| Choice | You say "मैं कल आऊँगा, तुम कहाँ हो?" and it types |
+|---|---|
+| **Hinglish** (the default) | `Main kal aaunga, tum kahan ho?` |
+| **हिंदी** | `मैं कल आऊँगा, तुम कहाँ हो?` (pasted, so it works in WhatsApp too) |
+| **English** | `I will come tomorrow, where are you?` |
+
+The choice is saved and kept after a restart. English speech is always typed as English.
+You can also switch by saying **"Hinglish mode"**, **"Hindi mode"** or **"English mode"** on its own, or with `txttovc output hinglish` in a terminal. The overlay shows the current choice ("Listening · Hinglish").
+
+Hinglish spelling is worked out by rules plus a list of common words (`main`, `nahi`, `hoon`, `kyun`, `phone`, …), so a rare word can come out spelled oddly.
+
+In Hinglish or हिंदी, you can still get **English** for one phrase by ending it with a request:
+
+| Say | Result |
+|---|---|
+| "मैं कल आऊँगा, **convert into English**" | `I will come tomorrow.` |
+| "मैं कल आऊँगा, **इसे इंग्लिश में कन्वर्ट करो**" | `I will come tomorrow.` |
+| "मैं कल आऊँगा, **English mein likho**" / "**अंग्रेज़ी में लिखो**" / "**translate to English**" | `I will come tomorrow.` |
+| "मैं कल आऊँगा।" *(pause)* "**convert into English**" | The phrase it just typed is replaced by `I will come tomorrow.` |
+
+Your own wording goes in `english_triggers` in the settings file, for example `english_triggers = ["english please"]`.
+The English version comes from Whisper itself (it re-reads the same audio in English). It handles everyday sentences well but isn't a full translator.
