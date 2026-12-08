@@ -2,7 +2,8 @@ import string
 
 import pytest
 
-from txttovc import config, keys, textproc
+from txttovc import commands, config, keys, textproc
+from txttovc.commands import Key, Pause, Special, Text
 
 
 # ------------------------------------------------------------------- config
@@ -76,3 +77,62 @@ def test_join_phrase():
 def test_spoken_punctuation():
     assert textproc.apply_spoken_punctuation("Is it ready question mark") == "Is it ready?"
     assert textproc.apply_spoken_punctuation("Hello comma world period") == "Hello, world."
+
+
+# ----------------------------------------------------------------- commands
+@pytest.mark.parametrize("said, expected", [
+    ("Select all.", [Key("ctrl+a")]),
+    ("New line", [Text("\n")]),
+    ("Press enter!", [Key("enter")]),
+    ("Backspace three", [Key("backspace", 3)]),
+    ("backspace 5 times", [Key("backspace", 5)]),
+    ("Go up two", [Key("up", 2)]),
+    ("Delete the last 3 words", [Key("ctrl+backspace", 3)]),
+    ("Scratch that.", [Special("scratch")]),
+    ("Stop listening.", [Special("stop")]),
+    ("Press Ctrl+Shift+T.", [Key("ctrl+shift+t")]),
+    ("press control shift t", [Key("ctrl+shift+t")]),
+    ("Press F5", [Key("f5")]),
+    ("press alt f four", [Key("alt+f4")]),
+    ("New tab, please.", [Key("ctrl+t")]),
+    ("Open YouTube.", [Key("ctrl+l"), Pause(0.15), Text("youtube.com"), Key("enter")]),
+    ("Go to example dot com", [Key("ctrl+l"), Pause(0.15), Text("example.com"), Key("enter")]),
+    ("Open wikipedia.org", [Key("ctrl+l"), Pause(0.15), Text("wikipedia.org"), Key("enter")]),
+    ("Search for best pizza near me.",
+     [Key("ctrl+l"), Pause(0.15), Text("best pizza near me"), Key("enter")]),
+    ("Search YouTube for lo-fi music",
+     [Key("ctrl+l"), Pause(0.15), Text("youtube.com/results?search_query=lo-fi+music"), Key("enter")]),
+    ("Type select all", [Text("select all")]),
+])
+def test_commands(said, expected):
+    assert commands.parse(said) == expected
+
+
+@pytest.mark.parametrize("said", [
+    "I will select all of them tomorrow.",
+    "Please open the door.",
+    "Press the big red button.",
+    "The new line of products is great.",
+    "Hello world",
+    "Google is a big company.",
+])
+def test_sentences_are_not_commands(said):
+    assert commands.parse(said) is None
+
+
+def test_custom_commands_and_sites():
+    custom = {"sign off": ["type:Best regards,", "enter", "type:Devesh"]}
+    assert commands.parse("Sign off.", custom) == [Text("Best regards,"), Key("enter"), Text("Devesh")]
+    assert commands.parse("open news", sites={"news": "news.ycombinator.com"})[2] == Text("news.ycombinator.com")
+    assert commands.validate_custom({"bad": ["ctrl+banana"]})
+
+
+def test_dictation_actions():
+    acts = commands.dictation("Hi Sam, new paragraph. thanks for the notes.", prev_tail="Hello.")
+    assert acts == [Text(" Hi Sam"), Text("\n\n"), Text("Thanks for the notes.")]
+
+
+def test_wake_phrases():
+    assert commands.is_wake("Start listening.")
+    assert commands.is_wake("ok wake up")
+    assert not commands.is_wake("I want to start listening to music")
