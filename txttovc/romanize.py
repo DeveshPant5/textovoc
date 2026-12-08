@@ -52,6 +52,19 @@ WORDS = {
     "यार": "yaar", "प्यार": "pyaar", "अभी": "abhi", "कभी": "kabhi", "सभी": "sabhi",
     "शुक्रिया": "shukriya", "धन्यवाद": "dhanyavaad", "ठीक": "theek", "मुझे": "mujhe",
     "हम": "hum", "पहले": "pehle", "कहना": "kehna", "रहना": "rehna", "बहन": "behen",
+    # English words Whisper writes in Devanagari when you mix languages
+    "फोन": "phone", "फ़ोन": "phone", "ऑफिस": "office", "ऑफ़िस": "office", "मीटिंग": "meeting",
+    "कॉल": "call", "मैसेज": "message", "टाइम": "time", "ओके": "ok", "सॉरी": "sorry",
+    "थैंक्स": "thanks", "थैंक": "thank", "प्लीज": "please", "प्लीज़": "please", "वीडियो": "video",
+    "फोटो": "photo", "फ़ोटो": "photo", "गुड": "good", "नाइट": "night", "मॉर्निंग": "morning",
+    "लव": "love", "बाय": "bye", "हेलो": "hello", "हैलो": "hello", "हाय": "hi", "बर्थडे": "birthday",
+    "हैप्पी": "happy", "कॉलेज": "college", "स्कूल": "school", "क्लास": "class", "ट्रेन": "train",
+    "टिकट": "ticket", "होटल": "hotel", "डॉक्टर": "doctor", "ऑनलाइन": "online", "वेट": "wait",
+    "ब्रो": "bro", "डन": "done", "ऑर्डर": "order", "लिंक": "link", "प्रोजेक्ट": "project",
+    "लैपटॉप": "laptop", "कंप्यूटर": "computer", "मोबाइल": "mobile", "इंटरनेट": "internet",
+    "व्हाट्सएप": "WhatsApp", "यूट्यूब": "YouTube", "गूगल": "Google", "फिल्म": "film",
+    "फ़िल्म": "film", "फ्री": "free", "फ़्री": "free", "फ्रेंड": "friend", "फ़्रेंड": "friend",
+    "फैमिली": "family", "फ़ैमिली": "family", "ऑफर": "offer", "ऑफ़र": "offer",
 }
 
 # Whisper spells the same word in several ways (फ़ाइल / फाइल, डिफरेंशियल / डिफ़रेन्शियल):
