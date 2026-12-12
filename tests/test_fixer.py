@@ -1,5 +1,7 @@
 """The fixer: misheard words fixed by a small language model (faked here)."""
 
+import time
+
 import pytest
 
 from txttovc import fixer as fx
@@ -7,8 +9,8 @@ from txttovc.config import Config
 from txttovc.engine import Engine
 from txttovc.injector import Injector
 
-from test_language import FakeBilingualWhisper, FakeClipboard
-from test_pipeline import FakeKeyboard, FakeMic, FakeVAD
+from test_language import FakeBilingualWhisper, FakeClipboard, say, typed
+from test_pipeline import FakeKeyboard, FakeMic, FakeVAD, wait_idle
 
 
 # ------------------------------------------------------------------ checks
@@ -99,6 +101,57 @@ def test_fixer_english_from_hindi():
 
 
 # ------------------------------------------------------------------ engine
+class FakeFixer:
+    def __init__(self, fixes=None, english=None, fail=False):
+        self.fixes = fixes or {}
+        self.english = english or {}
+        self.fail = fail
+        self.calls = []
+
+    def load(self):
+        if self.fail:
+            raise RuntimeError("CUDA out of memory")
+
+    def fix(self, text, context=""):
+        self.calls.append(("fix", text, context))
+        return self.fixes.get(text, text)
+
+    def to_english(self, hindi, rough, context=""):
+        self.calls.append(("english", hindi, rough, context))
+        return self.english.get(hindi)
+
+
+def make(phrases, output, fixer):
+    cfg = Config()
+    cfg.behavior.sounds = False
+    cfg.behavior.output = output
+    cfg.audio.silence_ms = 320
+    cfg.fix.device = "cpu"
+    kb, clip = FakeKeyboard(), FakeClipboard()
+    engine = Engine(cfg, transcriber=FakeBilingualWhisper(phrases), mic_factory=FakeMic, vad=FakeVAD(),
+                    save_settings=False, fixer_factory=lambda model, device: fixer,
+                    injector_factory=lambda: Injector(cfg.typing, keyboard=kb, clipboard=clip))
+    assert engine.load()
+    end = time.monotonic() + 3
+    while engine.fix_state == "loading" and time.monotonic() < end:
+        time.sleep(0.01)
+    engine.start()
+    return engine, kb, clip
+
+
+def test_english_speech_is_fixed_with_what_came_before():
+    fixer = FakeFixer(fixes={"Push the code to get hub.": "Push the code to GitHub."})
+    engine, kb, clip = make([("I finished the scraper.", "en", ""), ("Push the code to get hub.", "en", "")],
+                            "hinglish", fixer)
+    say(engine, 0)
+    say(engine, 1)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I finished the scraper. Push the code to GitHub."
+    assert fixer.calls[-1] == ("fix", "Push the code to get hub.", "I finished the scraper.")
+    assert engine.context == "I finished the scraper. Push the code to get hub."  # Whisper's own words
+    engine.shutdown()
+
+
 def test_no_fixer_without_a_gpu():
     cfg = Config()
     cfg.behavior.sounds = False

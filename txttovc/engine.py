@@ -110,6 +110,7 @@ class Engine:
         self.busy = False
         self.mode = cfg.behavior.mode
         self.context = ""  # recent dictated text, given to Whisper as context
+        self.recent = ""  # recent typed text, given to the fixer as context
         self.fixer = None
         self.fix_state = "off"  # off | loading | on | failed
         self._last: LastPhrase | None = None
@@ -362,6 +363,7 @@ class Engine:
                 return
             if isinstance(job, str):  # "reset": a new dictation session, forget the old context
                 self.context = ""
+                self.recent = ""
                 self._last = None
                 if self.injector is not None:
                     self.injector.reset_session()
@@ -379,7 +381,9 @@ class Engine:
     def _handle(self, job: Job) -> None:
         behavior = self.cfg.behavior
         prompt = self.context[-200:] if self.cfg.stt.use_context and not job.wake_only else ""
-        heard = translate.recognize(self.transcriber, job.audio, self.cfg, prompt, vad_filter=job.batch)
+        fixer = None if job.wake_only else self._active_fixer()
+        heard = translate.recognize(self.transcriber, job.audio, self.cfg, prompt, vad_filter=job.batch,
+                                    fixer=fixer, recent=self.recent)
         if heard is None:
             return
         if job.wake_only:
@@ -401,6 +405,7 @@ class Engine:
             actions = commands.dictation(text, self.injector.tail, behavior.spoken_punctuation)
             # Whisper's context stays in the script it writes, not in Hinglish.
             self.context = (self.context + " " + spoken).strip()[-400:]
+            self.recent = (self.recent + " " + text).strip()[-400:]
         else:
             log.info("command: %s", actions)
         self._run(actions)

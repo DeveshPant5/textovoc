@@ -130,12 +130,18 @@ def to_english(transcriber, audio: np.ndarray, cfg: Config, vad_filter: bool = F
     return _finish_sentence(text)
 
 
+def _fix(fixer, text: str, recent: str) -> str:
+    return fixer.fix(text, recent) if fixer is not None and text else text
+
+
 def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
-              vad_filter: bool = False) -> Heard | None:
+              vad_filter: bool = False, fixer=None, recent: str = "") -> Heard | None:
     """Transcribe a phrase; None if it was silence or noise.
 
     ``cfg.behavior.output`` decides what Hindi speech becomes: Hinglish
-    (English letters), Hindi script, or an English translation.
+    (English letters), Hindi script, or an English translation. ``fixer``
+    (optional) fixes misheard words, judging by ``recent``: the text typed
+    before this phrase.
     """
     output = cfg.behavior.output
     forced = "en" if output == "english" else None
@@ -163,16 +169,19 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
     if output == "english":  # already English; just drop a spoken "convert into English"
         rest = strip_request(text, cfg.behavior.english_triggers)
         asked = rest != text
+        rest = _fix(fixer, rest, recent)
         return Heard(_finish_sentence(rest) if asked and rest else rest, "en", asked, t, text)
 
     cut = find_trigger(text, cfg.behavior.english_triggers)
     if cut < 0:
+        if t.language == "en":
+            return Heard(_fix(fixer, text, recent), "en", False, t, text)
         return Heard(_as_output(text, t.language, output), t.language, False, t, text)
     rest = _trim(text[:cut])
     if not rest:  # only the request: the caller converts the previous phrase
         return Heard("", t.language, True, t, text)
     if t.language == "en":
-        return Heard(_finish_sentence(rest), "en", True, t, text)
+        return Heard(_finish_sentence(_fix(fixer, rest, recent)), "en", True, t, text)
     english = to_english(transcriber, audio, cfg, vad_filter, english_reading)
     if not english:
         log.warning("couldn't get an English version; typing it as spoken")
