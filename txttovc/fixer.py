@@ -27,6 +27,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .romanize import romanize
+
 log = logging.getLogger(__name__)
 
 MIN_WORDS = 3  # shorter phrases are typed as heard (too little to judge by)
@@ -136,7 +138,8 @@ def _fix_request(context: str, text: str) -> str:
 
 
 def _english_request(context: str, hindi: str, rough: str) -> str:
-    return f"Before: {context or '(nothing)'}\nHindi: {hindi}\nRough English: {rough or '(none)'}"
+    # The Hindi goes in English letters: fewer tokens, and read better by a small model.
+    return f"Before: {context or '(nothing)'}\nHindi: {romanize(hindi)}\nRough English: {rough or '(none)'}"
 
 
 class Fixer:

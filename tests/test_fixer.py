@@ -87,7 +87,8 @@ def test_fixer_english_from_hindi():
     f = ScriptedFixer(["Rajveer, do you have the Telegram link?", "नमस्ते"])
     hindi, rough = "राजवीर तेरे पास टेलीग्राम लिंक है", "Rajveer, you have a Telegram link."
     assert f.to_english(hindi, rough) == "Rajveer, do you have the Telegram link?"
-    assert f"Hindi: {hindi}\nRough English: {rough}" in f.requests[0]
+    # the Hindi goes to the model in English letters
+    assert f"Hindi: Rajvir tere paas Telegram link hai\nRough English: {rough}" in f.requests[0]
     assert f.to_english(hindi, rough) is None  # not English: the caller types the rough version
 
 
