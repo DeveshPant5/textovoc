@@ -102,6 +102,9 @@ class Fixer:
         self._lock = threading.Lock()
 
     def load(self) -> None:
+        from . import cuda
+
+        cuda.preload()
         import ctranslate2
         from tokenizers import Tokenizer
 
