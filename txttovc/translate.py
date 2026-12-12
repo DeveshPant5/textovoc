@@ -150,7 +150,10 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
     before this phrase.
     """
     output = cfg.behavior.output
-    forced = "en" if output == "english" else None
+    # Without the fixer, English mode reads everything as English (Hindi speech
+    # read as English comes out translated). With it, Hindi is read as Hindi
+    # first and the fixer writes the English from both readings.
+    forced = "en" if output == "english" and fixer is None else None
     t = transcriber.transcribe(audio, prompt=prompt, vad_filter=vad_filter, language=forced)
     log.info("%.1fs of speech -> %.2fs [%s]: %r", t.duration, t.elapsed, t.language, t.text)
     text = textproc.clean(t.text, fillers=cfg.behavior.remove_fillers)
@@ -160,9 +163,10 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
         return None
 
     # Whisper often labels Hindi mixed with English words as English, and
-    # reading Hindi speech as English translates it. Read it as Hindi too.
+    # reading Hindi speech as English translates it. Read it as Hindi too (in
+    # English mode only with the fixer, which then writes the English from both).
     english_reading = None
-    if (output != "english" and t.language == "en" and not cfg.stt.language
+    if ((output != "english" or fixer is not None) and t.language == "en" and not cfg.stt.language
             and "hi" in cfg.stt.languages):
         hindi = transcriber.transcribe(audio, prompt=prompt, vad_filter=vad_filter, language="hi")
         if really_hindi(hindi, t):
@@ -172,7 +176,15 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
         else:
             log.info("English confirmed (%.2fs; as Hindi: %r)", hindi.elapsed, hindi.text)
 
-    if output == "english":  # already English; just drop a spoken "convert into English"
+    if output == "english":  # type English; just drop a spoken "convert into English"
+        if t.language != "en":  # Hindi speech, read as Hindi (only with the fixer)
+            cut = find_trigger(text, cfg.behavior.english_triggers)
+            asked = cut >= 0
+            hindi = _trim(text[:cut]) if asked else text
+            if not hindi:
+                return Heard("", "en", True, t, text)
+            english = to_english(transcriber, audio, cfg, vad_filter, english_reading, fixer, hindi, recent)
+            return Heard(english, "en", asked, t, text)
         rest = strip_request(text, cfg.behavior.english_triggers)
         asked = rest != text
         rest = _fix(fixer, rest, recent)

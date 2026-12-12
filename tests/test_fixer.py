@@ -152,6 +152,61 @@ def test_english_speech_is_fixed_with_what_came_before():
     engine.shutdown()
 
 
+def test_english_mode_reads_hindi_as_hindi_and_writes_english_from_both():
+    hindi = "राजवीर तेरे पास टेलीग्राम लिंक है"
+    fixer = FakeFixer(english={hindi: "Rajveer, do you have the Telegram link?"})
+    engine, kb, clip = make([(hindi, "hi", "Rajveer, you have a Telegram link.")], "english", fixer)
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "Rajveer, do you have the Telegram link?"
+    assert engine.transcriber.calls == [(0, None), (0, "en")]
+    assert fixer.calls == [("english", hindi, "Rajveer, you have a Telegram link.", "")]
+    engine.shutdown()
+
+
+def test_english_mode_falls_back_to_the_rough_english():
+    engine, kb, clip = make([("मैं कल आऊँगा", "hi", "I will come tomorrow")], "english", FakeFixer())
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I will come tomorrow."
+    engine.shutdown()
+
+
+def test_english_mode_drops_the_spoken_request_before_translating():
+    hindi = "मैं कल आऊँगा"
+    fixer = FakeFixer(english={hindi: "I'll come tomorrow."})
+    engine, kb, clip = make([("मैं कल आऊँगा, इसे इंग्लिश में कन्वर्ट करो।", "hi",
+                              "I will come tomorrow, convert it into English.")], "english", fixer)
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I'll come tomorrow."
+    assert fixer.calls[0][1:3] == (hindi, "I will come tomorrow")
+    engine.shutdown()
+
+
+def test_english_mode_english_speech_is_double_checked_and_fixed():
+    fixer = FakeFixer(fixes={"I want to by a phone.": "I want to buy a phone."})
+    engine, kb, clip = make([("I want to by a phone.", "en", "")], "english", fixer)
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I want to buy a phone."
+    assert engine.transcriber.calls == [(0, None), (0, "hi")]
+    engine.shutdown()
+
+
+def test_english_mode_hindi_labelled_english_gets_english_from_both_readings():
+    # real: Whisper labelled this Hindi as English, and its English reading misses the question
+    hindi = "राजवीर तेरे पास टेलीग्राम लिंक है"
+    fixer = FakeFixer(english={hindi: "Rajveer, do you have the Telegram link?"})
+    engine, kb, clip = make([("Rajveer, you have a Telegram link.", "en", "", hindi)], "english", fixer)
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "Rajveer, do you have the Telegram link?"
+    assert engine.transcriber.calls == [(0, None), (0, "hi")]  # no third reading
+    assert fixer.calls == [("english", hindi, "Rajveer, you have a Telegram link.", "")]
+    engine.shutdown()
+
+
 def test_hindi_stays_as_heard_in_hinglish_and_converts_with_both_readings():
     hindi = "मैं कल आऊँगा।"
     fixer = FakeFixer(english={hindi: "I'll come tomorrow."})
