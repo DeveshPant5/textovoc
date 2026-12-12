@@ -77,6 +77,8 @@ class LastPhrase:
     language: str
     inserts: int  # how many insertions typed it (one per line break piece)
     batch: bool
+    spoken: str = ""  # as Whisper wrote it (Hindi script for Hindi)
+    recent_before: str = ""  # the typed text before it
 
 
 class Engine:
@@ -401,6 +403,7 @@ class Engine:
         if behavior.voice_commands and not heard.to_english:
             actions = commands.parse(spoken, self.cfg.commands, self.cfg.sites)
         is_command = actions is not None
+        recent_before = self.recent
         if actions is None:
             actions = commands.dictation(text, self.injector.tail, behavior.spoken_punctuation)
             # Whisper's context stays in the script it writes, not in Hinglish.
@@ -410,7 +413,7 @@ class Engine:
             log.info("command: %s", actions)
         self._run(actions)
         if not is_command:
-            self._last = LastPhrase(job.audio, heard.language, len(actions), job.batch)
+            self._last = LastPhrase(job.audio, heard.language, len(actions), job.batch, spoken, recent_before)
         self.listener.typed(text, is_command)
 
     def _convert_last_to_english(self) -> None:
@@ -424,7 +427,9 @@ class Engine:
         if len(self.injector.history) < last.inserts:
             self.listener.error("Can't convert to English: the text changed after it was typed")
             return
-        english = translate.to_english(self.transcriber, last.audio, self.cfg, last.batch)
+        english = translate.to_english(self.transcriber, last.audio, self.cfg, last.batch,
+                                       fixer=self._active_fixer(), hindi=last.spoken,
+                                       recent=last.recent_before)
         if not english:
             self.listener.error("Couldn't convert that to English")
             return
@@ -432,8 +437,9 @@ class Engine:
             self.injector.scratch()
         actions = commands.dictation(english, self.injector.tail, self.cfg.behavior.spoken_punctuation)
         self._run(actions)  # ...and type the English version in its place
-        self._last = LastPhrase(last.audio, "en", len(actions), last.batch)
+        self._last = LastPhrase(last.audio, "en", len(actions), last.batch, english, last.recent_before)
         self.context = (self.context + " " + english).strip()[-400:]
+        self.recent = (last.recent_before + " " + english).strip()[-400:]
         self.listener.typed(english, False)
 
     def _run(self, actions: list) -> None:

@@ -152,6 +152,23 @@ def test_english_speech_is_fixed_with_what_came_before():
     engine.shutdown()
 
 
+def test_hindi_stays_as_heard_in_hinglish_and_converts_with_both_readings():
+    hindi = "मैं कल आऊँगा।"
+    fixer = FakeFixer(english={hindi: "I'll come tomorrow."})
+    engine, kb, clip = make([(hindi, "hi", "I will come tomorrow."), ("Convert into English.", "en", "")],
+                            "hinglish", fixer)
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "Main kal aaunga."
+    assert fixer.calls == []
+    say(engine, 1)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I'll come tomorrow."
+    assert fixer.calls == [("english", hindi, "I will come tomorrow.", "")]
+    assert engine.recent == "I'll come tomorrow."
+    engine.shutdown()
+
+
 def test_no_fixer_without_a_gpu():
     cfg = Config()
     cfg.behavior.sounds = False

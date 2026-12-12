@@ -2,8 +2,10 @@
 
 Ending a phrase with "convert into English" (or "इंग्लिश में कन्वर्ट करो",
 "English mein likho", ...) types that phrase in English instead. Whisper's own
-translate task doesn't work with large-v3-turbo, so the English version comes
-from decoding the same audio with the language forced to English.
+translate task doesn't work with large-v3-turbo, so its English version comes
+from decoding the same audio with the language forced to English. With the
+fixer (fixer.py) on, that is only a rough guess: the English is written from
+it and the Hindi reading together, and English speech has misheard words fixed.
 """
 
 from __future__ import annotations
@@ -121,12 +123,16 @@ class Heard:
 
 
 def to_english(transcriber, audio: np.ndarray, cfg: Config, vad_filter: bool = False,
-               english: Transcript | None = None) -> str:
-    """The phrase in English. ``english``: an English reading of it we already have."""
+               english: Transcript | None = None, fixer=None, hindi: str = "", recent: str = "") -> str:
+    """The phrase in English. ``english``: an English reading of it we already
+    have; ``hindi``: what was heard in Hindi, for the fixer."""
     t = english or transcriber.transcribe(audio, prompt="", vad_filter=vad_filter, language="en")
-    text = textproc.clean(t.text, fillers=cfg.behavior.remove_fillers)
-    text = strip_request(text, cfg.behavior.english_triggers)
-    log.info("in English (%.2fs): %r", t.elapsed, text)
+    rough = strip_request(textproc.clean(t.text, fillers=cfg.behavior.remove_fillers),
+                          cfg.behavior.english_triggers)
+    log.info("in English (%.2fs): %r", t.elapsed, rough)
+    text = rough
+    if fixer is not None and hindi:
+        text = fixer.to_english(hindi, rough, recent) or rough
     return _finish_sentence(text)
 
 
@@ -182,7 +188,7 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
         return Heard("", t.language, True, t, text)
     if t.language == "en":
         return Heard(_finish_sentence(_fix(fixer, rest, recent)), "en", True, t, text)
-    english = to_english(transcriber, audio, cfg, vad_filter, english_reading)
+    english = to_english(transcriber, audio, cfg, vad_filter, english_reading, fixer, rest, recent)
     if not english:
         log.warning("couldn't get an English version; typing it as spoken")
         return Heard(_as_output(rest, t.language, output), t.language, True, t, text)
