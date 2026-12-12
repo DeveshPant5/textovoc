@@ -261,7 +261,8 @@ class Fixer:
         budget = max(len(self._tokens(rough)), len(hindi.split()) * 2) * 2 + 16
         out = _clean_reply(_match_heard(self._generate(self._english_static, request, max_new=budget), rough),
                            rough)
-        if not plausible_english(out, hindi, rough) or _echoes(out, context):
+        if (not plausible_english(out, hindi, rough) or _echoes(out, context)
+                or not keeps_names(out, rough, self._is_common)):
             log.info("fixer: ignored an unlikely English version (%.2fs): %r", time.perf_counter() - t0, out)
             return None
         log.info("English from both readings (%.2fs): %r", time.perf_counter() - t0, out)
@@ -485,6 +486,18 @@ def plausible_english(english: str, hindi: str, rough: str) -> bool:
     words = len(english.split())
     ref = len(rough.split()) if rough else len(hindi.split())
     return 0.4 * ref - 2 <= words <= 2.0 * ref + 4
+
+
+def keeps_names(english: str, rough: str, is_common) -> bool:
+    """Every name or rare word in Whisper's English (Rajveer, Kunal, Gmail) is
+    still in the new English, perhaps spelled a little differently."""
+    said = _words(english)
+    for name in re.findall(r"\b[A-Z][A-Za-z]+", rough):
+        if len(name) < 4 or is_common(name):
+            continue
+        if not any(sounds_alike(name.lower(), w) >= 0.75 for w in said):
+            return False
+    return True
 
 
 def _match_heard(reply: str, heard: str) -> str:

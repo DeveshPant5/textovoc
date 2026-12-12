@@ -342,6 +342,20 @@ def test_echo_of_the_earlier_text_is_not_taken():
                         "We have the maths exam tomorrow.") is None
 
 
+@pytest.mark.parametrize("english, ok", [
+    ("Rajveer, where do you live?", True),
+    ("Rajvir, where do you live?", True),  # spelled like the Hindi
+    ("Where do you live?", False),  # the name got lost
+    ("Write a Gmail for me asking Kunal sir if it works.", True),
+    ("Write an email for me asking sir if it works.", False),
+])
+def test_keeps_names(english, ok):
+    common = lambda word: word.lower() in {"where", "write", "could", "please", "asking"}
+    rough = "Rajveer, where do you live?" if "live" in english else \
+        "Could you please write a Gmail from me asking Kunal sir if it works?"
+    assert fx.keeps_names(english, rough, common) is ok
+
+
 def test_whisper_out_of_memory_drops_the_fixer_and_retries():
     fixer = FakeFixer(fixes={"I want to by a phone.": "I want to buy a phone."})
     engine, kb, clip = make([("I want to by a phone.", "en", "")], "hinglish", fixer)
