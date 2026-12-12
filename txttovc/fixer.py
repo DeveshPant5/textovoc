@@ -66,6 +66,10 @@ FIX_EXAMPLES = [  # (earlier text, heard, hints, fixed)
      "I have to write three answers in the exam tomorrow."),
     ("", "bro what is the plan for tonight, kal toh exam hai", "",
      "bro what is the plan for tonight, kal toh exam hai"),
+    ("I'm at the mall.", "The food court is so crowded, I can't find a seat.", 'Fortran (for "food court")',
+     "The food court is so crowded, I can't find a seat."),
+    ("", "What is the difference between TCP and UDP?", "",
+     "What is the difference between TCP and UDP?"),
 ]
 
 ENGLISH_SYSTEM = """\
