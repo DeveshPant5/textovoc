@@ -95,3 +95,16 @@ def test_fixer_english_from_hindi():
 def test_hinglish_words_are_never_replaced():
     assert not fx.close_enough("bro kal ka plan cancel hai", "bro call ka plan cancel hai")
     assert fx.close_enough("bro kal ka plan get hub pe hai", "bro kal ka plan GitHub pe hai")
+
+
+def test_gpu_errors_type_what_was_heard():
+    class Broken:
+        def generate_batch(self, *args, **kwargs):
+            raise RuntimeError("CUDA failed with error out of memory")
+
+    f = ScriptedFixer([])
+    f._generate = fx.Fixer._generate.__get__(f)
+    f.generator, f.ready, f._end = Broken(), True, []
+    f.format = fx.QWEN
+    assert f.fix("I want to by a new phone.") == "I want to by a new phone."
+    assert f.to_english("मैं कल आऊँगा", "I will come tomorrow.") is None

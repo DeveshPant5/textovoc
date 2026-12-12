@@ -149,6 +149,7 @@ class Fixer:
         self.format = chat_format(model)
         self.generator = None
         self.tokenizer = None
+        self.ready = False
         self._lock = threading.Lock()
 
     def load(self) -> None:
@@ -172,6 +173,7 @@ class Fixer:
         # The first run sets up the GPU and caches the instructions.
         self.fix("Warm up the model please.", "")
         self.to_english("नमस्ते सब ठीक है", "Hello, everything is fine.", "")
+        self.ready = True
         log.info("loaded fixer %s on %s in %.1fs", self.model_name, self.device, time.perf_counter() - t0)
 
     def _conversation(self, system: str, turns: list[tuple[str, str]]) -> str:
@@ -187,11 +189,17 @@ class Fixer:
     def _generate(self, static: list[str], request: str, max_new: int) -> str:
         f = self.format
         prompt = self._tokens(f.user.format(text=request) + f.reply)
-        with self._lock:
-            result = self.generator.generate_batch(
-                [prompt], static_prompt=static, max_length=max_new, end_token=self._end,
-                include_prompt_in_result=False, beam_size=1, sampling_topk=1,
-            )[0]
+        try:
+            with self._lock:
+                result = self.generator.generate_batch(
+                    [prompt], static_prompt=static, max_length=max_new, end_token=self._end,
+                    include_prompt_in_result=False, beam_size=1, sampling_topk=1,
+                )[0]
+        except RuntimeError as exc:  # e.g. the GPU ran out of memory: type what Whisper heard
+            if not self.ready:
+                raise
+            log.warning("fixer failed (%s); typing what Whisper heard", exc)
+            return ""
         return self.tokenizer.decode(result.sequences_ids[0], skip_special_tokens=True).strip()
 
     # ------------------------------------------------------------------ English
