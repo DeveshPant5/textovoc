@@ -356,3 +356,19 @@ def test_whisper_out_of_memory_drops_the_fixer_and_retries():
     assert fixer.unloaded and engine.fixer is None and engine.fix_state == "failed"
     assert errors and "out of memory" in errors[0]
     engine.shutdown()
+
+
+def test_repeated_earlier_sentences_are_dropped():
+    # real: the model wrote the earlier phrase out again before the fixed one
+    before = "Open the Jupyter notebook, and run all the cells."
+    f = ScriptedFixer([f"{before} Did you test the Meta scraper we built?"])
+    assert f.fix("Did you test the Metask wrapper we built?", before) == "Did you test the Meta scraper we built?"
+
+
+def test_the_sentence_matching_what_was_heard_is_kept():
+    # real: the phrase repeated an earlier one, and the model wrote out all the earlier text
+    before = ("Open the Jupyter notebook, and run all the cells. Did you test the Metascraper? "
+              "We are using LangChain for the chatbot.")
+    f = ScriptedFixer([f"{before}"])
+    assert f.fix("Open the jump rider notebook, and run all the cells.", before) == \
+        "Open the Jupyter notebook, and run all the cells."
