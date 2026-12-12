@@ -22,6 +22,18 @@ def test_close_enough(before, after, ok):
     assert fx.close_enough(before, after) is ok
 
 
+@pytest.mark.parametrize("english, ok", [
+    ("Rajveer, do you have the Telegram link?", True),
+    ("राजवीर, do you have the link?", False),  # still Hindi
+    ("", False),
+    ("Sure! Here is a detailed answer about Telegram links and how to share them with friends "
+     "and family, step by step, with examples for Android and iPhone users alike.", False),
+])
+def test_plausible_english(english, ok):
+    assert fx.plausible_english(english, "राजवीर तेरे पास टेलीग्राम लिंक है",
+                                "Rajveer, you have a Telegram link.") is ok
+
+
 @pytest.mark.parametrize("reply, original, cleaned", [
     ('"My WiFi is down."', "My wife is down.", "My WiFi is down."),
     ("Corrected text: My WiFi is down.", "My wife is down.", "My WiFi is down."),
@@ -50,7 +62,7 @@ class ScriptedFixer(fx.Fixer):
         self.requests = []
         self.tokenizer = type("T", (), {"encode": lambda _s, text, add_special_tokens=False:
                                         type("E", (), {"tokens": text.split()})()})()
-        self._fix_static = []
+        self._fix_static = self._english_static = []
 
     def _generate(self, static, request, max_new):
         self.requests.append(request)
@@ -69,6 +81,14 @@ def test_fixer_skips_short_and_non_latin_text():
     assert f.fix("Okay bro") == "Okay bro"
     assert f.fix("मैं कल आऊँगा, ठीक है?") == "मैं कल आऊँगा, ठीक है?"
     assert f.requests == []
+
+
+def test_fixer_english_from_hindi():
+    f = ScriptedFixer(["Rajveer, do you have the Telegram link?", "नमस्ते"])
+    hindi, rough = "राजवीर तेरे पास टेलीग्राम लिंक है", "Rajveer, you have a Telegram link."
+    assert f.to_english(hindi, rough) == "Rajveer, do you have the Telegram link?"
+    assert f"Hindi: {hindi}\nRough English: {rough}" in f.requests[0]
+    assert f.to_english(hindi, rough) is None  # not English: the caller types the rough version
 
 
 def test_hinglish_words_are_never_replaced():
