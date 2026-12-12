@@ -233,6 +233,14 @@ def cmd_transcribe(args) -> int:
     stt = Transcriber(cfg.stt)
     stt.load()
     print(f"model {stt.model_name} on {stt.device}")
+    fixer = None
+    if cfg.fix.enabled and not args.no_fix:
+        from .fixer import Fixer
+
+        device = stt.device if cfg.fix.device == "auto" else cfg.fix.device
+        fixer = Fixer(cfg.fix.model, device)
+        fixer.load()
+        print(f"fixer {cfg.fix.model} on {device}")
     if args.live:
         vad, a = make_vad(), cfg.audio
         seg = Segmenter(a.vad_threshold, a.silence_ms, a.min_speech_ms, a.max_phrase_s, a.pre_roll_ms)
@@ -245,9 +253,10 @@ def cmd_transcribe(args) -> int:
             phrases.append(p)
     else:
         phrases = [audio]
-    tail, context, previous = "", "", None
+    tail, context, recent, previous = "", "", "", None
     for phrase in phrases:
-        heard = translate.recognize(stt, phrase, cfg, prompt=context[-200:], vad_filter=not args.live)
+        heard = translate.recognize(stt, phrase, cfg, prompt=context[-200:], vad_filter=not args.live,
+                                    fixer=fixer, recent=recent)
         if heard is None:
             print(f"[{len(phrase) / 16000:4.1f}s] (ignored)")
             continue
@@ -255,7 +264,8 @@ def cmd_transcribe(args) -> int:
         stamp = f"[{t.duration:4.1f}s -> {t.elapsed:.2f}s {t.language}]"
         if heard.to_english and not heard.text:
             if previous is not None and previous[1] != "en":
-                english = translate.to_english(stt, previous[0], cfg, vad_filter=not args.live)
+                english = translate.to_english(stt, previous[0], cfg, vad_filter=not args.live,
+                                               fixer=fixer, hindi=previous[2], recent=previous[3])
                 print(f"{stamp} convert the previous phrase  =>  {english!r}")
             else:
                 print(f"{stamp} convert request, but nothing to convert")
@@ -263,9 +273,10 @@ def cmd_transcribe(args) -> int:
         actions = None if heard.to_english else commands.parse(heard.text, cfg.commands, cfg.sites)
         if actions is None:
             actions = commands.dictation(heard.text, tail, cfg.behavior.spoken_punctuation)
-            context += " " + heard.text
+            previous = (phrase, heard.language, heard.spoken, recent)
+            context += " " + (heard.spoken or heard.text)
+            recent = (recent + " " + heard.text).strip()
             tail += "".join(a.text for a in actions)
-            previous = (phrase, heard.language)
             label = "text (asked for English)" if heard.to_english else "text"
         else:
             tail, previous = "", None
@@ -323,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     tr.add_argument("--output", dest="output_mode", choices=["hinglish", "hindi", "english"])
     tr.add_argument("--model")
     tr.add_argument("--language")
+    tr.add_argument("--no-fix", action="store_true", help="type what Whisper hears, without the fixer")
     tr.add_argument("--config")
     tr.add_argument("-v", "--verbose", action="store_true")
     ins = sub.add_parser("install", help="launcher, app-menu entries, autostart, config")
