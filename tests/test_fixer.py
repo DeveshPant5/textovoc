@@ -336,6 +336,12 @@ def test_gpu_errors_type_what_was_heard():
     assert f.to_english("मैं कल आऊँगा", "I will come tomorrow.") is None
 
 
+def test_echo_of_the_earlier_text_is_not_taken():
+    f = ScriptedFixer(["We have the maths exam tomorrow."])
+    assert f.to_english("देखकर तारक को समझ आ जाता है", "Seeing, Tarak understands.",
+                        "We have the maths exam tomorrow.") is None
+
+
 def test_whisper_out_of_memory_drops_the_fixer_and_retries():
     fixer = FakeFixer(fixes={"I want to by a phone.": "I want to buy a phone."})
     engine, kb, clip = make([("I want to by a phone.", "en", "")], "hinglish", fixer)

@@ -261,7 +261,7 @@ class Fixer:
         budget = max(len(self._tokens(rough)), len(hindi.split()) * 2) * 2 + 16
         out = _clean_reply(_match_heard(self._generate(self._english_static, request, max_new=budget), rough),
                            rough)
-        if not plausible_english(out, hindi, rough):
+        if not plausible_english(out, hindi, rough) or _echoes(out, context):
             log.info("fixer: ignored an unlikely English version (%.2fs): %r", time.perf_counter() - t0, out)
             return None
         log.info("English from both readings (%.2fs): %r", time.perf_counter() - t0, out)
@@ -501,6 +501,12 @@ def _match_heard(reply: str, heard: str) -> str:
 
 
 _SENTENCE = re.compile(r"(?<=[.!?।])\s+")
+
+
+def _echoes(reply: str, context: str) -> bool:
+    """Did the model type back the earlier text instead of this phrase?"""
+    a = _words(reply)
+    return bool(a) and bool(context) and _ratio(" ".join(a), " ".join(_words(context)[-len(a):])) > 0.8
 
 
 def _tail(context: str) -> str:
