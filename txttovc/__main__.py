@@ -137,6 +137,8 @@ def cmd_remote(args) -> int:
         command = args.cmd
         if args.cmd == "output" and args.output:
             command = f"output {args.output}"
+        if args.cmd == "fix" and args.state:
+            command = f"fix {args.state}"
         print(control.send(command))
         return 0
     except control.NotRunning as exc:
@@ -307,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name, help=help_text)
     out = sub.add_parser("output", help="show or set what Hindi speech is typed as")
     out.add_argument("output", nargs="?", choices=["hinglish", "hindi", "english"])
+    fix = sub.add_parser("fix", help="show or turn on/off fixing misheard words")
+    fix.add_argument("state", nargs="?", choices=["on", "off"])
     sub.add_parser("devices", help="list microphones and input devices")
     tm = sub.add_parser("test-mic", help="show mic level and speech detection")
     tm.add_argument("--seconds", type=float, default=8)
@@ -332,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         "test-typing": cmd_test_typing, "transcribe": cmd_transcribe,
         "install": cmd_install, "uninstall": cmd_uninstall,
     }
-    if cmd in ("toggle", "start", "stop", "cancel", "status", "quit", "output"):
+    if cmd in ("toggle", "start", "stop", "cancel", "status", "quit", "output", "fix"):
         return cmd_remote(args)
     try:
         return handlers[cmd](args)
