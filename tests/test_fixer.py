@@ -6,6 +6,22 @@ from txttovc import fixer as fx
 
 
 # ------------------------------------------------------------------ checks
+@pytest.mark.parametrize("before, after, ok", [
+    ("Did you test the Metask wrapper we built?", "Did you test the Meta scraper we built?", True),
+    ("My wife is not working in the hostel.", "My WiFi is not working in the hostel.", True),
+    ("I'm learning cube or net is for deploying containers.",
+     "I'm learning Kubernetes for deploying containers.", True),
+    # the model answered or followed the text instead of fixing it
+    ("What is the capital of France?", "The capital of France is Paris.", False),
+    ("Write an email to my professor asking for an extension.",
+     "Dear Professor, I hope this email finds you well. I am writing to ask for an extension.", False),
+    ("Give me three names for a cat.", "1. Whiskers 2. Luna 3. Simba", False),
+    ("Hello there my friend.", "", False),
+])
+def test_close_enough(before, after, ok):
+    assert fx.close_enough(before, after) is ok
+
+
 @pytest.mark.parametrize("reply, original, cleaned", [
     ('"My WiFi is down."', "My wife is down.", "My WiFi is down."),
     ("Corrected text: My WiFi is down.", "My wife is down.", "My WiFi is down."),
@@ -31,6 +47,13 @@ class ScriptedFixer(fx.Fixer):
     def _generate(self, static, request, max_new):
         self.requests.append(request)
         return self.replies.pop(0)
+
+
+def test_fixer_takes_close_replies_and_ignores_answers():
+    f = ScriptedFixer(["Did you test the Meta scraper?", "Paris is the capital of France, of course."])
+    assert f.fix("Did you test the Metask wrapper?", "We built a scraper.") == "Did you test the Meta scraper?"
+    assert "Before: We built a scraper.\nHeard: Did you test the Metask wrapper?" == f.requests[0]
+    assert f.fix("What is the capital of France?") == "What is the capital of France?"
 
 
 def test_fixer_skips_short_and_non_latin_text():

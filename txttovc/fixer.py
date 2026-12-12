@@ -7,10 +7,16 @@ Whisper itself) rereads each phrase with the text typed before it:
   accent or a name or technical word Whisper doesn't know, is replaced by the
   word that was meant ("my wife isn't working" -> "my WiFi isn't working",
   "the Metask wrapper" -> "the Meta scraper"). Nothing else changes.
+
+What is dictated is often itself a request ("write an email to ...", "what is
+...?"), so the model is told the text is something being typed, never a
+message to it, and a reply that strays too far from what Whisper heard is
+thrown away: the text is then typed as Whisper heard it.
 """
 
 from __future__ import annotations
 
+import difflib
 import logging
 import re
 import threading
@@ -150,7 +156,11 @@ class Fixer:
         reply = self._generate(self._fix_static, _fix_request(context, text),
                                max_new=len(self._tokens(text)) * 2 + 16)
         out = _clean_reply(reply, text)
-        if not out or out == text:
+        if out == text:
+            return text
+        if not close_enough(text, out):
+            log.info("fixer: ignored a reply too far from what was heard (%.2fs): %r",
+                     time.perf_counter() - t0, out)
             return text
         log.info("fixed (%.2fs): %r", time.perf_counter() - t0, out)
         return out
@@ -183,3 +193,49 @@ def _clean_reply(reply: str, original: str) -> str:
     if original and reply and original[-1].isalnum() and reply[-1] == "." and reply[-2:-1].isalnum():
         reply = reply[:-1]
     return reply
+
+
+def close_enough(before: str, after: str) -> bool:
+    """Is ``after`` what was heard with a few misheard words replaced by
+    words that sound alike, and not a rewrite, an answer or a reply?"""
+    a, b = _words(before), _words(after)
+    if not a or not b:
+        return False
+    changed = deleted = inserted = 0
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag == "delete":
+            deleted += i2 - i1
+        elif tag == "insert":
+            inserted += j2 - j1
+        elif sounds_alike("".join(a[i1:i2]), "".join(b[j1:j2])) < 0.5:
+            return False
+        changed += i2 - i1
+    small = max(1, round(0.2 * len(a)))
+    return deleted <= small and inserted <= small and changed <= max(1, len(a) // 2)
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+(?:'[a-z]+)?", text.lower())
+
+
+def sounds_alike(a: str, b: str) -> float:
+    """How alike two spellings look or sound, 0..1 ("wife"/"wifi", "jim"/"gym")."""
+    spelled = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+    return max(spelled, difflib.SequenceMatcher(None, _sound(a), _sound(b), autojunk=False).ratio())
+
+
+_SOUNDS = [("ph", "f"), ("gh", "g"), ("ck", "k"), ("th", "t"), ("dh", "d"), ("sh", "s"), ("ch", "c"),
+           ("q", "k"), ("x", "ks"), ("w", "v"), ("z", "s"), ("y", "i")]
+
+
+def _sound(word: str) -> str:
+    """A rough pronunciation key: letters that sound alike become one letter."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    for spelled, said in _SOUNDS:
+        w = w.replace(spelled, said)
+    w = re.sub(r"c(?=[ei])", "s", w).replace("c", "k")
+    w = re.sub(r"g(?=[ei])", "j", w)
+    w = re.sub(r"(.)\1+", r"\1", w)
+    return re.sub(r"[aeiou]+", "a", w)
