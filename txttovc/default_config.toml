@@ -46,6 +46,15 @@ output = "hinglish"
 # "अंग्रेज़ी में लिखो", "English mein likho", ... Add your own wording here:
 english_triggers = []        # e.g. ["english please", "इंग्लिश वाला"]
 
+[fix]
+# A small AI model on your GPU rereads each phrase and fixes words Whisper misheard
+# ("my wife isn't working" -> "my WiFi isn't working"), judging by what you said before.
+# In English mode it also writes the English for Hindi speech. Uses about 2.2 GB of GPU
+# memory and adds 0.25-1 s per phrase. Also in the tray menu: "Fix misheard words".
+enabled = true
+model = "jncraton/Qwen3-1.7B-ct2-int8"   # Hugging Face id or a local folder (CTranslate2 format)
+device = "auto"                          # auto = on the GPU if Whisper runs there, otherwise off; cuda | cpu
+
 [shortcut]
 keys = "Meta+H"              # KDE global shortcut (change it later in System Settings > Shortcuts > txttovc); "" = none
 action = "toggle"            # toggle = press to start, press to stop; hold = talk while holding
