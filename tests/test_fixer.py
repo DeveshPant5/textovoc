@@ -61,3 +61,8 @@ def test_fixer_skips_short_and_non_latin_text():
     assert f.fix("Okay bro") == "Okay bro"
     assert f.fix("मैं कल आऊँगा, ठीक है?") == "मैं कल आऊँगा, ठीक है?"
     assert f.requests == []
+
+
+def test_hinglish_words_are_never_replaced():
+    assert not fx.close_enough("bro kal ka plan cancel hai", "bro call ka plan cancel hai")
+    assert fx.close_enough("bro kal ka plan get hub pe hai", "bro kal ka plan GitHub pe hai")

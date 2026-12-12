@@ -205,6 +205,8 @@ def close_enough(before: str, after: str) -> bool:
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag == "equal":
             continue
+        if HINGLISH.intersection(a[i1:i2]):
+            return False  # Hindi in English letters ("kal" is not "call")
         if tag == "delete":
             deleted += i2 - i1
         elif tag == "insert":
@@ -214,6 +216,17 @@ def close_enough(before: str, after: str) -> bool:
         changed += i2 - i1
     small = max(1, round(0.2 * len(a)))
     return deleted <= small and inserted <= small and changed <= max(1, len(a) // 2)
+
+
+HINGLISH = set("""
+    kal aaj hai hain tha thi toh nahi nahin mat kya kyu kyun kaise kaisa kaun kab kahan kaha yahan
+    wahan bhai yaar mein mai mujhe tujhe hume tumhe usko isko unko mera meri mere tera teri tere
+    apna apni apne uska uski unka hamara tumhara aap tum hum accha acha achha theek thik haan
+    abhi kabhi bahut bohot bohat kuch koi sab kar karo karna karke kiya raha rahi rahe hoga hogi
+    gaya gayi diya liya lena dena jana aana chal chalo bol bolo dekh dekho sun suno likh likho
+    bhej bhejo wala wali wale lekin aur phir fir jab tab agar matlab samajh pata chahiye sakta
+    sakti ghar khana paani din raat subah shaam
+""".split())
 
 
 def _words(text: str) -> list[str]:
