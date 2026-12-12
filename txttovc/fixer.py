@@ -226,7 +226,8 @@ class Fixer:
             return self._fix_long(text, context)
         t0 = time.perf_counter()
         context = _tail(context)
-        hints = "; ".join(f'{h.term} (for "{h.heard}")' for h in self.glossary.hints(text))
+        text, left = self.glossary.apply_sure(text)
+        hints = "; ".join(f'{h.term} (for "{h.heard}")' for h in left)
         reply = self._generate(self._fix_static, _fix_request(context, text, hints),
                                max_new=len(self._tokens(text)) * 2 + 16)
         out = _clean_reply(reply, text)
@@ -235,7 +236,7 @@ class Fixer:
         if not close_enough(text, out):
             log.info("fixer: ignored a reply too far from what was heard (%.2fs): %r",
                      time.perf_counter() - t0, out)
-            return text
+            return text  # with the sure terms put in
         log.info("fixed (%.2fs): %r", time.perf_counter() - t0, out)
         return out
 
@@ -326,14 +327,29 @@ class Glossary:
                     spelled = _ratio(plain, term_plain)
                     if min(sound, spelled) < 0.7 or sound + spelled < 1.6:
                         continue
-                    if (small[0] or small[-1]) and not exact:
+                    split = n >= 3 and sound >= 0.95 and spelled >= 0.75  # "cube or net is"
+                    if (small[0] or small[-1]) and not exact and not (split and sum(small) * 2 <= n):
                         continue  # "not on" is not "Notion"
-                    found.append((sound + spelled, n, Hint(heard, term, span[0].start(), span[-1].end())))
+                    close = exact or (sound + spelled >= 1.76 and spelled >= 0.75)
+                    sure = n > 1 and (split or (close and not (small[0] or small[-1])))
+                    found.append((sound + spelled, n, Hint(heard, term, span[0].start(), span[-1].end(), sure)))
         hints: list[Hint] = []
         for _, _, h in sorted(found, key=lambda f: (-f[0], -f[1])):
             if not any(h.start < o.end and o.start < h.end for o in hints):
                 hints.append(h)
         return hints[:limit]
+
+    def apply_sure(self, text: str) -> tuple[str, list[Hint]]:
+        """Put in the terms a phrase surely meant ("lang chain" -> "LangChain",
+        "pie torch" -> "PyTorch": several heard words that together sound and
+        look just like one known term). Returns the new text and the hints left
+        for the model to judge."""
+        hints = self.hints(text)
+        for h in sorted((h for h in hints if h.sure), key=lambda h: -h.start):
+            text = text[:h.start] + h.term + text[h.end:]
+        if any(h.sure for h in hints):
+            log.info("known terms: %s", ", ".join(f"{h.heard!r} -> {h.term!r}" for h in hints if h.sure))
+        return text, [h for h in hints if not h.sure]
 
 
 def _ratio(a: str, b: str) -> float:
@@ -366,6 +382,7 @@ class Hint:
     term: str
     start: int
     end: int
+    sure: bool
 
 
 def model_path(name: str) -> Path:

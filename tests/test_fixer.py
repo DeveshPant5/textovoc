@@ -293,6 +293,36 @@ def test_hinglish_words_are_never_replaced():
     assert fx.close_enough("bro kal ka plan get hub pe hai", "bro kal ka plan GitHub pe hai")
 
 
+def _glossary():
+    # Common words are a single token to the model; here: short words.
+    return fx.Glossary(fx.TERMS + ["Rajveer"], lambda word: len(word) < 7 and word != "scrapper")
+
+
+@pytest.mark.parametrize("heard, fixed", [
+    ("I am training the model on pie torch with my laptop GPU.",
+     "I am training the model on PyTorch with my laptop GPU."),
+    ("I'm learning cube or net is for deploying containers.", "I'm learning Kubernetes for deploying containers."),
+    ("We need to deploy it on a W S by Friday.", "We need to deploy it on AWS by Friday."),
+    ("We are using lang chain and open AI embeddings.", "We are using LangChain and OpenAI embeddings."),
+    ("Push the code to get hub.", "Push the code to GitHub."),
+    # ordinary words that only sound like a term stay
+    ("He said it works on his machine but not on mine.", "He said it works on his machine but not on mine."),
+    ("You will find it in the docs.", "You will find it in the docs."),
+    ("The -n option tells it to print.", "The -n option tells it to print."),
+    ("They are linked in at compile time.", "They are linked in at compile time."),
+    ("The Linux OS is free.", "The Linux OS is free."),
+    ("We studied differential equations today.", "We studied differential equations today."),
+])
+def test_sure_terms(heard, fixed):
+    assert _glossary().apply_sure(heard)[0] == fixed
+
+
+def test_unsure_terms_are_left_to_the_model():
+    text, left = _glossary().apply_sure("The scrapper is throwing an error.")
+    assert text == "The scrapper is throwing an error."
+    assert [(h.heard, h.term) for h in left] == [("scrapper", "scraper")]
+
+
 def test_gpu_errors_type_what_was_heard():
     class Broken:
         def generate_batch(self, *args, **kwargs):
