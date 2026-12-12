@@ -12,10 +12,15 @@ Whisper itself) rereads each phrase with the text typed before it:
 from __future__ import annotations
 
 import logging
+import re
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
 log = logging.getLogger(__name__)
+
+MIN_WORDS = 3  # shorter phrases are typed as heard (too little to judge by)
 
 FIX_SYSTEM = """\
 You correct speech recognition. The speaker is from India and dictates messages, notes and \
@@ -87,6 +92,67 @@ def _fix_request(context: str, text: str) -> str:
     return f"Before: {context or '(nothing)'}\nHeard: {text}"
 
 
+class Fixer:
+    def __init__(self, model: str, device: str = "cuda"):
+        self.model_name = model
+        self.device = device
+        self.format = chat_format(model)
+        self.generator = None
+        self.tokenizer = None
+        self._lock = threading.Lock()
+
+    def load(self) -> None:
+        import ctranslate2
+        from tokenizers import Tokenizer
+
+        t0 = time.perf_counter()
+        path = model_path(self.model_name)
+        compute = "int8_float16" if self.device == "cuda" else "int8"
+        self.generator = ctranslate2.Generator(str(path), device=self.device, compute_type=compute)
+        self.tokenizer = Tokenizer.from_file(str(path / "tokenizer.json"))
+        f = self.format
+        self._fix_static = self._tokens(self._conversation(
+            FIX_SYSTEM, [(_fix_request(c, h), out) for c, h, out in FIX_EXAMPLES]))
+        self._end = f.end
+        # The first run sets up the GPU and caches the instructions.
+        self.fix("Warm up the model please.", "")
+        log.info("loaded fixer %s on %s in %.1fs", self.model_name, self.device, time.perf_counter() - t0)
+
+    def _conversation(self, system: str, turns: list[tuple[str, str]]) -> str:
+        f = self.format
+        out = f.bos + f.system.format(text=system)
+        for user, assistant in turns:
+            out += f.user.format(text=user) + f.assistant.format(text=assistant)
+        return out
+
+    def _tokens(self, text: str) -> list[str]:
+        return self.tokenizer.encode(text, add_special_tokens=False).tokens
+
+    def _generate(self, static: list[str], request: str, max_new: int) -> str:
+        f = self.format
+        prompt = self._tokens(f.user.format(text=request) + f.reply)
+        with self._lock:
+            result = self.generator.generate_batch(
+                [prompt], static_prompt=static, max_length=max_new, end_token=self._end,
+                include_prompt_in_result=False, beam_size=1, sampling_topk=1,
+            )[0]
+        return self.tokenizer.decode(result.sequences_ids[0], skip_special_tokens=True).strip()
+
+    # ------------------------------------------------------------------ English
+    def fix(self, text: str, context: str = "") -> str:
+        """``text`` with misheard words replaced; ``text`` itself when unsure."""
+        if len(text.split()) < MIN_WORDS or not re.search(r"[A-Za-z]", text):
+            return text
+        t0 = time.perf_counter()
+        reply = self._generate(self._fix_static, _fix_request(context, text),
+                               max_new=len(self._tokens(text)) * 2 + 16)
+        out = _clean_reply(reply, text)
+        if not out or out == text:
+            return text
+        log.info("fixed (%.2fs): %r", time.perf_counter() - t0, out)
+        return out
+
+
 def model_path(name: str) -> Path:
     """A folder with the model, downloaded on first use."""
     if Path(name).expanduser().is_dir():
@@ -98,3 +164,19 @@ def model_path(name: str) -> Path:
     except Exception:
         log.info("downloading the fixer model %s (first run only, about 1.7 GB)…", name)
         return Path(snapshot_download(name))
+
+
+# ------------------------------------------------------------------ checks
+_LABEL = re.compile(r"^(?:corrected(?: text)?|heard|fixed|english|output|text)\s*:\s*", re.I)
+
+
+def _clean_reply(reply: str, original: str) -> str:
+    reply = reply.strip().split("\n")[0].strip()
+    reply = _LABEL.sub("", reply).strip()
+    for q in ('"', "'", "“", "‘"):
+        if len(reply) > 1 and reply[0] == q and not original.startswith(q):
+            reply = reply.strip(q + "”’").strip()
+    # Keep how the phrase ends: the model likes to add a full stop.
+    if original and reply and original[-1].isalnum() and reply[-1] == "." and reply[-2:-1].isalnum():
+        reply = reply[:-1]
+    return reply
