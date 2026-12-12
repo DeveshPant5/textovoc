@@ -71,7 +71,20 @@ In Hinglish or हिंदी, you can still get **English** for one phrase by 
 | "मैं कल आऊँगा।" *(pause)* "**convert into English**" | The phrase it just typed is replaced by `I will come tomorrow.` |
 
 Your own wording goes in `english_triggers` in the settings file, for example `english_triggers = ["english please"]`.
-The English version comes from Whisper itself (it re-reads the same audio in English). It handles everyday sentences well but isn't a full translator.
+Whisper re-reads the same audio in English, but that's only a rough word-by-word guess. With **Fix misheard words** on (below), the English is written from both readings, the Hindi words and the guess, so it comes out as a real sentence.
+
+## Fix misheard words
+
+Whisper writes what it *hears*. With an accent, or with a name or technical word it doesn't know, that's sometimes a different word that sounds the same: "my **wife** isn't working" for *WiFi*, "I want to **by** a phone" for *buy*, "**pie torch**" for *PyTorch*, "**cube or net is**" for *Kubernetes*. A small AI model (Qwen3‑1.7B) on your GPU rereads each phrase, along with what you said just before it, and puts back the word you meant.
+
+- **English speech:** only misheard words change. Your wording, grammar, slang and Hinglish (`kal`, `yaar`, …) stay as you said them. A change is kept only when the new word sounds like what Whisper heard, so it can't rewrite your sentence, answer a question you dictated, or "write the email" you asked for.
+- **Tech and study words:** a built-in list (PyTorch, LangChain, Jupyter, GitHub, AWS, Firebase, LeetCode, differential equation, …, plus your `[stt] hotwords`) is matched by sound. When several heard words together sound and look just like one of them ("lang chain", "a W S", "get hub"), it's put in directly; looser matches are passed to the model as suggestions.
+- **English mode with Hindi speech:** the phrase is also read as Hindi, and the model writes the English from both readings instead of typing Whisper's word-by-word guess: "Sir has said assignment has to submit till Monday" becomes `Sir has said the assignment has to be submitted by Monday.` If its version drops a name or looks wrong, Whisper's guess is typed instead. The model is small, so it improves the English more often than not but isn't a full translator.
+- Hindi typed as Hinglish or हिंदी is not changed.
+
+Turn it on or off from the tray menu (**Fix misheard words**), with `txttovc fix on` / `txttovc fix off`, or with `[fix] enabled` in the settings file. It loads a few seconds after Whisper; until then phrases are typed as heard. It uses about 2.2 GB of GPU memory (Whisper uses 1.1 GB of the 4 GB card) and adds about 0.25 s per phrase. English mode also reads each phrase in Hindi, which adds about another half second. The model is downloaded once (1.7 GB). If it can't load, or the GPU runs out of memory later, txttovc says so and goes back to typing what Whisper hears; Whisper always gets the GPU first.
+
+Names Whisper never gets right still belong in `[stt] hotwords`. Whisper then hears them right the first time.
 
 ## Settings
 
@@ -80,6 +93,7 @@ The English version comes from Whisper itself (it re-reads the same audio in Eng
 - `[stt] hotwords = "Devesh, Fedora, Flutter"`: names and jargon Whisper should spell correctly.
 - `[stt] languages = ["hi", "en"]`: the languages to detect between; the first is preferred. To always use one language, set `language = "hi"` (or `"en"`).
 - `[behavior] output = "hinglish"`: what Hindi is typed as (`hinglish`, `hindi` or `english`); the tray's *Type in* choice changes this line.
+- `[fix] enabled = true`: fix misheard words (see above); the tray's *Fix misheard words* changes this line.
 - `[behavior] mode = "batch"`: type everything at once when you stop.
 - `[audio] silence_ms = 700`: how long a pause ends a phrase. Raise it if your sentences get split.
 - `[shortcut] action = "hold"`: talk only while holding the shortcut.
