@@ -143,6 +143,7 @@ The Whisper model (about 1.6 GB) downloads on first use and then works offline.
 - **Nothing gets typed:** run `txttovc test-typing`. If it says "no permission to use /dev/uinput", run `echo 'KERNEL=="uinput", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/60-uinput.rules` and reboot.
 - **Wrong symbols get typed:** the virtual keyboard assumes the **US** keyboard layout, which is the one this laptop uses.
 - **Background noise gets typed:** raise `[audio] vad_threshold` to 0.6–0.7.
+- **A word got "fixed" wrongly:** the log shows each change (`fixed (0.4s): ...`). Turn fixing off for that conversation from the tray, and add the word to `[stt] hotwords`.
 - **GPU problems:** set `[stt] device = "cpu"` (it then uses the smaller `small` model, which is slower and less accurate).
 - **Ctrl+V doesn't paste in a terminal:** that's expected. txttovc pastes with Shift+Insert, which works in terminals too.
 
@@ -156,6 +157,7 @@ The Whisper model (about 1.6 GB) downloads on first use and then works offline.
 | `txttovc/textproc.py` | Cleanup: fillers, invented "Thank you." phrases, "new line", spacing |
 | `txttovc/translate.py` | Hindi/English: the *Type in* choice, the "convert into English" request and the English re-read |
 | `txttovc/romanize.py` | Hindi script → Hinglish (English letters) |
+| `txttovc/fixer.py` | Small language model that fixes misheard words and writes English from Hindi; the sound-alike check on its changes |
 | `txttovc/commands.py` | Voice command grammar |
 | `txttovc/injector.py` / `keys.py` | `/dev/uinput` virtual keyboard, clipboard paste, US key map |
 | `txttovc/gui.py` | Tray icon, waveform overlay, wiring |
