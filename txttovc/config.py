@@ -199,12 +199,13 @@ def default_config_text() -> str:
     return resources.files("txttovc").joinpath("default_config.toml").read_text()
 
 
-def save_setting(section: str, key: str, value: str, path: Path | None = None) -> None:
-    """Set ``key = "value"`` in one [section] of the config file, keeping its comments."""
+def save_setting(section: str, key: str, value: str | bool, path: Path | None = None) -> None:
+    """Set ``key = value`` in one [section] of the config file, keeping its comments."""
     path = path or CONFIG_PATH
     write_default(path)
     lines = path.read_text().splitlines(keepends=True)
-    new_line = f'{key} = "{value}"'
+    shown = ("true" if value else "false") if isinstance(value, bool) else f'"{value}"'
+    new_line = f"{key} = {shown}"
     current = None
     header_at = None
     for i, line in enumerate(lines):
