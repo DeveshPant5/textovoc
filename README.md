@@ -16,9 +16,9 @@ mic ─► voice detector (Silero) ─► Whisper large-v3-turbo (GPU) ─► co
 | Press **Meta+H** or click the tray again, or say **"stop listening"** | Stop. Your last phrase is still typed. |
 
 Tray icon colours: grey = ready, coral = listening, amber = transcribing.
-Right-click the tray icon to choose what Hindi is typed as (**Type in:** Hinglish / हिंदी / English, see below), switch **Live** / **Batch** mode (batch types everything at once when you stop, like Claude's dictation), turn voice commands on or off, open the settings file, or quit.
+Right-click the tray icon to choose what Hindi is typed as (**Type in:** Hinglish / हिंदी / English, see below), turn **Fix misheard words** on or off (see below), switch **Live** / **Batch** mode (batch types everything at once when you stop, like Claude's dictation), turn voice commands on or off, open the settings file, or quit.
 
-From a terminal (or bound to any key or button): `txttovc toggle`, `txttovc start`, `txttovc stop`, `txttovc cancel` (stop and discard), `txttovc status`, `txttovc quit`, `txttovc output hindi` (or `hinglish` / `english`).
+From a terminal (or bound to any key or button): `txttovc toggle`, `txttovc start`, `txttovc stop`, `txttovc cancel` (stop and discard), `txttovc status`, `txttovc quit`, `txttovc output hindi` (or `hinglish` / `english`), `txttovc fix off` (or `on`).
 
 ## Voice commands
 
@@ -136,7 +136,7 @@ The Whisper model (about 1.6 GB) downloads on first use and then works offline.
 | `txttovc test-typing` | Click into a text box within 4 s; it types a symbol test line and a Hindi/emoji line. |
 | `txttovc test-mic` | Live mic level and what the speech detector hears. |
 | `txttovc devices` | Microphones, and input devices readable for `[hotkey]`. |
-| `txttovc transcribe file.wav --live` | Shows exactly what would be typed or run for a recording. |
+| `txttovc transcribe file.wav --live` | Shows exactly what would be typed or run for a recording (`--no-fix` to see Whisper's own words). |
 | `txttovc run --no-gui -v` | Runs in the terminal with detailed logs. |
 
 - **Log file:** `~/.local/state/txttovc/txttovc.log`.
