@@ -103,6 +103,9 @@ ENGLISH_EXAMPLES = [  # (earlier text, Hindi heard, rough English, hints, Englis
      "Aman, do you have the PDF of the notes?"),
     ("", "मुझे भूख लग रही है, कुछ ऑर्डर करते हैं", "Hunger is applying to me, let's order something.", "",
      "I'm hungry, let's order something."),
+    ("", "मेरे लिए एक मैसेज लिखो जिसमें मैं प्रिया को बता रहा हूँ कि मैं कल नहीं आऊँगा",
+     "Write a message from me in which I am telling Priya that I will not come tomorrow.", "",
+     "Write a message for me telling Priya that I won't come tomorrow."),
 ]
 
 
