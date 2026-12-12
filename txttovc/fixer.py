@@ -176,6 +176,12 @@ class Fixer:
         self.ready = True
         log.info("loaded fixer %s on %s in %.1fs", self.model_name, self.device, time.perf_counter() - t0)
 
+    def unload(self) -> None:
+        """Free the GPU memory."""
+        with self._lock:
+            self.ready = False
+            self.generator = None
+
     def _conversation(self, system: str, turns: list[tuple[str, str]]) -> str:
         f = self.format
         out = f.bos + f.system.format(text=system)
@@ -191,6 +197,8 @@ class Fixer:
         prompt = self._tokens(f.user.format(text=request) + f.reply)
         try:
             with self._lock:
+                if self.generator is None:  # unloaded
+                    return ""
                 result = self.generator.generate_batch(
                     [prompt], static_prompt=static, max_length=max_new, end_token=self._end,
                     include_prompt_in_result=False, beam_size=1, sampling_topk=1,

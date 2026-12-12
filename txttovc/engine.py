@@ -235,6 +235,10 @@ class Engine:
                 log.warning("couldn't save the choice: %s", exc)
         if enabled and self.fixer is None and self.fix_state != "loading" and self.state != "loading":
             self._start_fixer()
+        elif not enabled and self.fixer is not None:  # give its GPU memory back
+            fixer, self.fixer = self.fixer, None
+            if hasattr(fixer, "unload"):
+                fixer.unload()
         self._set_fix_state(self._fix_status())
         return self.fix_state
 
@@ -269,7 +273,10 @@ class Engine:
             self.listener.error(f"Couldn't load the model that fixes misheard words: {exc}")
             self._set_fix_state("failed")
             return
-        self.fixer = fixer
+        if not self.cfg.fix.enabled:  # turned off while it was loading
+            fixer.unload()
+        else:
+            self.fixer = fixer
         self._set_fix_state(self._fix_status())
 
     def _active_fixer(self):

@@ -107,6 +107,10 @@ class FakeFixer:
         self.english = english or {}
         self.fail = fail
         self.calls = []
+        self.unloaded = False
+
+    def unload(self):
+        self.unloaded = True
 
     def load(self):
         if self.fail:
@@ -239,6 +243,7 @@ def test_turning_it_off_and_a_failed_load():
     engine, kb, clip = make([("I want to by a phone.", "en", "")], "hinglish", fixer)
     assert "fix=on" in engine.status()
     assert engine.handle_command("fix off") == "off"
+    assert fixer.unloaded and engine.fixer is None  # its GPU memory is given back
     say(engine, 0)
     wait_idle(engine)
     assert typed(kb, clip) == "I want to by a phone."
