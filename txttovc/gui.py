@@ -321,8 +321,9 @@ class Tray(QSystemTrayIcon):
         tips = {"loading": "loading speech model…", "idle": f"ready ({how})",
                 "listening": "listening…", "error": "error (see log)"}
         output = OUTPUT_TAGS.get(self.engine.cfg.behavior.output, "")
+        fix = {"on": "\nFixing misheard words", "loading": "\nLoading the fixer…"}.get(self.engine.fix_state, "")
         self.setToolTip(f"Voice typing: {tips.get(state, state)}\nTyping in {output} "
-                        "(right-click to change)")
+                        f"(right-click to change){fix}")
 
     def _on_state(self, state):
         self.refresh()
