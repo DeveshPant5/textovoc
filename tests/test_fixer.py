@@ -71,10 +71,14 @@ class ScriptedFixer(fx.Fixer):
         self.tokenizer = type("T", (), {"encode": lambda _s, text, add_special_tokens=False:
                                         type("E", (), {"tokens": text.split()})()})()
         self._fix_static = self._english_static = []
+        self.glossary = fx.Glossary(fx.TERMS, lambda word: len(word) < 7)
 
     def _generate(self, static, request, max_new):
         self.requests.append(request)
         return self.replies.pop(0)
+
+    def _is_common(self, word):
+        return len(word) < 7
 
 
 def test_fixer_takes_close_replies_and_ignores_answers():
