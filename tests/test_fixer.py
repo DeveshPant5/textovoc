@@ -33,6 +33,14 @@ def test_clean_reply(reply, original, cleaned):
     assert fx._clean_reply(reply, original) == cleaned
 
 
+def test_chunks_and_context_tail():
+    text = "One two three. " * 40
+    chunks = fx._chunks(text.strip(), 100)
+    assert all(len(c) <= 100 for c in chunks) and " ".join(chunks) == text.strip()
+    tail = fx._tail("word " * 200)
+    assert len(tail) <= fx.CONTEXT_CHARS and tail.startswith("word")
+
+
 class ScriptedFixer(fx.Fixer):
     """The real Fixer with the model replaced by canned replies."""
 

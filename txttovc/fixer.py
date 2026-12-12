@@ -27,6 +27,8 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 MIN_WORDS = 3  # shorter phrases are typed as heard (too little to judge by)
+MAX_CHARS = 400  # longer text is fixed a few sentences at a time
+CONTEXT_CHARS = 300  # how much of the earlier text the model sees
 
 FIX_SYSTEM = """\
 You correct speech recognition. The speaker is from India and dictates messages, notes and \
@@ -152,7 +154,10 @@ class Fixer:
         """``text`` with misheard words replaced; ``text`` itself when unsure."""
         if len(text.split()) < MIN_WORDS or not re.search(r"[A-Za-z]", text):
             return text
+        if len(text) > MAX_CHARS:
+            return self._fix_long(text, context)
         t0 = time.perf_counter()
+        context = _tail(context)
         reply = self._generate(self._fix_static, _fix_request(context, text),
                                max_new=len(self._tokens(text)) * 2 + 16)
         out = _clean_reply(reply, text)
@@ -164,6 +169,12 @@ class Fixer:
             return text
         log.info("fixed (%.2fs): %r", time.perf_counter() - t0, out)
         return out
+
+    def _fix_long(self, text: str, context: str) -> str:
+        out: list[str] = []
+        for chunk in _chunks(text, MAX_CHARS):
+            out.append(self.fix(chunk, " ".join([context, *out])))
+        return " ".join(out)
 
 
 def model_path(name: str) -> Path:
@@ -252,3 +263,25 @@ def _sound(word: str) -> str:
     w = re.sub(r"g(?=[ei])", "j", w)
     w = re.sub(r"(.)\1+", r"\1", w)
     return re.sub(r"[aeiou]+", "a", w)
+
+
+def _tail(context: str) -> str:
+    context = context.strip()
+    if len(context) <= CONTEXT_CHARS:
+        return context
+    cut = context[-CONTEXT_CHARS:]
+    return cut[cut.find(" ") + 1:] if " " in cut else cut
+
+
+def _chunks(text: str, size: int) -> list[str]:
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks, current = [], ""
+    for s in sentences:
+        if current and len(current) + len(s) + 1 > size:
+            chunks.append(current)
+            current = s
+        else:
+            current = f"{current} {s}".strip()
+    if current:
+        chunks.append(current)
+    return chunks
