@@ -279,6 +279,15 @@ class Engine:
             self.fixer = fixer
         self._set_fix_state(self._fix_status())
 
+    def _drop_fixer(self, why: str) -> None:
+        log.error("stopped fixing misheard words: %s", why)
+        fixer, self.fixer = self.fixer, None
+        if fixer is not None and hasattr(fixer, "unload"):
+            fixer.unload()
+        self.listener.error("Stopped fixing misheard words: the GPU ran out of memory. "
+                            "Turn it back on from the tray menu when the GPU is free.")
+        self._set_fix_state("failed")
+
     def _active_fixer(self):
         return self.fixer if self.cfg.fix.enabled else None
 
@@ -410,8 +419,16 @@ class Engine:
         behavior = self.cfg.behavior
         prompt = self.context[-200:] if self.cfg.stt.use_context and not job.wake_only else ""
         fixer = None if job.wake_only else self._active_fixer()
-        heard = translate.recognize(self.transcriber, job.audio, self.cfg, prompt, vad_filter=job.batch,
-                                    fixer=fixer, recent=self.recent)
+        try:
+            heard = translate.recognize(self.transcriber, job.audio, self.cfg, prompt, vad_filter=job.batch,
+                                        fixer=fixer, recent=self.recent)
+        except RuntimeError as exc:
+            if self.fixer is None or "out of memory" not in str(exc).lower():
+                raise
+            # Whisper comes first: give it the fixer's GPU memory and try again.
+            self._drop_fixer(f"the GPU ran out of memory ({exc})")
+            heard = translate.recognize(self.transcriber, job.audio, self.cfg, prompt, vad_filter=job.batch,
+                                        recent=self.recent)
         if heard is None:
             return
         if job.wake_only:

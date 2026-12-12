@@ -300,3 +300,25 @@ def test_gpu_errors_type_what_was_heard():
     f.format = fx.QWEN
     assert f.fix("I want to by a new phone.") == "I want to by a new phone."
     assert f.to_english("मैं कल आऊँगा", "I will come tomorrow.") is None
+
+
+def test_whisper_out_of_memory_drops_the_fixer_and_retries():
+    fixer = FakeFixer(fixes={"I want to by a phone.": "I want to buy a phone."})
+    engine, kb, clip = make([("I want to by a phone.", "en", "")], "hinglish", fixer)
+    errors = []
+    engine.listener.error = errors.append
+    whisper = engine.transcriber.transcribe
+    failures = iter([RuntimeError("CUDA failed with error out of memory")])
+
+    def transcribe(*args, **kwargs):
+        for exc in failures:
+            raise exc
+        return whisper(*args, **kwargs)
+
+    engine.transcriber.transcribe = transcribe
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I want to by a phone."  # typed as heard, not lost
+    assert fixer.unloaded and engine.fixer is None and engine.fix_state == "failed"
+    assert errors and "out of memory" in errors[0]
+    engine.shutdown()
