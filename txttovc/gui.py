@@ -34,10 +34,14 @@ class Bridge(QObject, Listener):
     typedText = pyqtSignal(str, bool)
     errorRaised = pyqtSignal(str)
     outputChanged = pyqtSignal(str)
+    fixChanged = pyqtSignal(str)
     quitRequested = pyqtSignal()
 
     def output_changed(self, output):
         self.outputChanged.emit(output)
+
+    def fix_changed(self, state):
+        self.fixChanged.emit(state)
 
     def state_changed(self, state):
         self.stateChanged.emit(state)
@@ -256,6 +260,12 @@ class Tray(QSystemTrayIcon):
         bridge.outputChanged.connect(self._on_output)
         menu.addSeparator()
 
+        # The small AI model that fixes misheard words (fixer.py).
+        self.fix_action = QAction("Fix misheard words", menu, checkable=True, checked=cfg.fix.enabled)
+        self.fix_action.triggered.connect(lambda on: engine.set_fix(on))
+        menu.addAction(self.fix_action)
+        bridge.fixChanged.connect(self._on_fix)
+
         mode_menu = menu.addMenu("Mode")
         group = QActionGroup(mode_menu)
         for mode, label in (("live", "Live: type each phrase when I pause"),
@@ -285,6 +295,15 @@ class Tray(QSystemTrayIcon):
     def _on_output(self, output):
         if output in self.output_actions:
             self.output_actions[output].setChecked(True)
+        self.refresh()
+
+    FIX_LABELS = {"loading": "Fix misheard words (loading…)",
+                  "failed": "Fix misheard words (unavailable: see log)"}
+
+    def _on_fix(self, state):
+        # Unavailable shows unchecked, so one click tries again.
+        self.fix_action.setChecked(self.engine.cfg.fix.enabled and state != "failed")
+        self.fix_action.setText(self.FIX_LABELS.get(state, "Fix misheard words"))
         self.refresh()
 
     @staticmethod
