@@ -392,3 +392,9 @@ def test_the_sentence_matching_what_was_heard_is_kept():
     f = ScriptedFixer([f"{before}"])
     assert f.fix("Open the jump rider notebook, and run all the cells.", before) == \
         "Open the Jupyter notebook, and run all the cells."
+
+
+def test_hotwords_join_the_known_terms():
+    assert fx.user_words(" Devesh, Fedora ,,KDE ") == ["Devesh", "Fedora", "KDE"]
+    g = fx.Glossary(fx.user_words("Kubeflow"), lambda w: False)
+    assert [h.term for h in g.hints("deploy it with cube flow today")] == ["Kubeflow"]

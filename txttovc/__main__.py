@@ -235,10 +235,10 @@ def cmd_transcribe(args) -> int:
     print(f"model {stt.model_name} on {stt.device}")
     fixer = None
     if cfg.fix.enabled and not args.no_fix:
-        from .fixer import Fixer
+        from .fixer import Fixer, user_words
 
         device = stt.device if cfg.fix.device == "auto" else cfg.fix.device
-        fixer = Fixer(cfg.fix.model, device)
+        fixer = Fixer(cfg.fix.model, device, user_words(cfg.stt.hotwords))
         fixer.load()
         print(f"fixer {cfg.fix.model} on {device}")
     if args.live:

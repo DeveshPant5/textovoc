@@ -30,12 +30,6 @@ log = logging.getLogger(__name__)
 MAX_BATCH_S = 600  # batch mode keeps at most 10 minutes of audio
 
 
-def _default_fixer(model: str, device: str):
-    from .fixer import Fixer
-
-    return Fixer(model, device)
-
-
 class Listener:
     """Receives engine events (the GUI implements these)."""
 
@@ -96,7 +90,7 @@ class Engine:
     ):
         self.cfg = cfg
         self._save_settings = save_settings
-        self._fixer_factory = fixer_factory or _default_fixer
+        self._fixer_factory = fixer_factory or self._default_fixer
         self.listener = listener or Listener()
         self.transcriber = transcriber or Transcriber(cfg.stt)
         self._injector_factory = injector_factory or self._default_injector
@@ -126,6 +120,11 @@ class Engine:
         from .injector import Injector
 
         return Injector(self.cfg.typing)
+
+    def _default_fixer(self, model: str, device: str):
+        from .fixer import Fixer, user_words
+
+        return Fixer(model, device, user_words(self.cfg.stt.hotwords))
 
     # ----------------------------------------------------------------- lifecycle
     def load(self) -> bool:

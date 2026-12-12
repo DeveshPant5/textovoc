@@ -147,9 +147,10 @@ def _english_request(context: str, hindi: str, rough: str, hints: str = "") -> s
 
 
 class Fixer:
-    def __init__(self, model: str, device: str = "cuda"):
+    def __init__(self, model: str, device: str = "cuda", words: list[str] | None = None):
         self.model_name = model
         self.device = device
+        self.words = list(words or [])  # the user's own names and terms ([stt] hotwords)
         self.format = chat_format(model)
         self.generator = None
         self.tokenizer = None
@@ -174,7 +175,7 @@ class Fixer:
         self._english_static = self._tokens(self._conversation(
             ENGLISH_SYSTEM, [(_english_request(c, h, r, m), out) for c, h, r, m, out in ENGLISH_EXAMPLES]))
         self._end = f.end
-        self.glossary = Glossary(TERMS, self._is_common)
+        self.glossary = Glossary(TERMS + self.words, self._is_common)
         # The first run sets up the GPU and caches the instructions.
         self.fix("Warm up the model please.", "")
         self.to_english("नमस्ते सब ठीक है", "Hello, everything is fine.", "")
@@ -269,8 +270,8 @@ class Fixer:
         return out
 
 
-# Names and terms Whisper tends to mishear, for the "Maybe" hints. Only needs
-# the usual spelling: matching is by sound.
+# Names and terms Whisper tends to mishear, for the "Maybe" hints. Your own go in
+# [stt] hotwords. Only needs the usual spelling: matching is by sound.
 TERMS = """
 Python, PyTorch, TensorFlow, Keras, NumPy, Pandas, Matplotlib, scikit-learn, SciPy, Jupyter,
 Jupyter notebook, Google Colab, Colab, Kaggle, Hugging Face, LangChain, LlamaIndex, OpenAI, ChatGPT,
@@ -390,6 +391,11 @@ class Hint:
     start: int
     end: int
     sure: bool
+
+
+def user_words(hotwords: str) -> list[str]:
+    """The names and terms in [stt] hotwords ("Devesh, Fedora, KDE")."""
+    return [w.strip() for w in hotwords.split(",") if w.strip()]
 
 
 def model_path(name: str) -> Path:
