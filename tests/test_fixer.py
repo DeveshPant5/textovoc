@@ -3,6 +3,12 @@
 import pytest
 
 from txttovc import fixer as fx
+from txttovc.config import Config
+from txttovc.engine import Engine
+from txttovc.injector import Injector
+
+from test_language import FakeBilingualWhisper, FakeClipboard
+from test_pipeline import FakeKeyboard, FakeMic, FakeVAD
 
 
 # ------------------------------------------------------------------ checks
@@ -90,6 +96,19 @@ def test_fixer_english_from_hindi():
     # the Hindi goes to the model in English letters
     assert f"Hindi: Rajvir tere paas Telegram link hai\nRough English: {rough}" in f.requests[0]
     assert f.to_english(hindi, rough) is None  # not English: the caller types the rough version
+
+
+# ------------------------------------------------------------------ engine
+def test_no_fixer_without_a_gpu():
+    cfg = Config()
+    cfg.behavior.sounds = False
+    engine = Engine(cfg, transcriber=FakeBilingualWhisper([]), mic_factory=FakeMic, vad=FakeVAD(),
+                    save_settings=False, fixer_factory=lambda m, d: pytest.fail("loaded on CPU"),
+                    injector_factory=lambda: Injector(cfg.typing, keyboard=FakeKeyboard(),
+                                                      clipboard=FakeClipboard()))
+    assert engine.load()
+    assert engine.fix_state == "failed"
+    engine.shutdown()
 
 
 def test_hinglish_words_are_never_replaced():

@@ -30,6 +30,12 @@ log = logging.getLogger(__name__)
 MAX_BATCH_S = 600  # batch mode keeps at most 10 minutes of audio
 
 
+def _default_fixer(model: str, device: str):
+    from .fixer import Fixer
+
+    return Fixer(model, device)
+
+
 class Listener:
     """Receives engine events (the GUI implements these)."""
 
@@ -49,6 +55,9 @@ class Listener:
         pass
 
     def output_changed(self, output: str) -> None:  # hinglish | hindi | english
+        pass
+
+    def fix_changed(self, state: str) -> None:  # off | loading | on | failed
         pass
 
 
@@ -81,9 +90,11 @@ class Engine:
         mic_factory: Callable[..., Microphone] | None = None,
         vad=None,
         save_settings: bool = True,
+        fixer_factory: Callable[[str, str], object] | None = None,
     ):
         self.cfg = cfg
         self._save_settings = save_settings
+        self._fixer_factory = fixer_factory or _default_fixer
         self.listener = listener or Listener()
         self.transcriber = transcriber or Transcriber(cfg.stt)
         self._injector_factory = injector_factory or self._default_injector
@@ -99,6 +110,8 @@ class Engine:
         self.busy = False
         self.mode = cfg.behavior.mode
         self.context = ""  # recent dictated text, given to Whisper as context
+        self.fixer = None
+        self.fix_state = "off"  # off | loading | on | failed
         self._last: LastPhrase | None = None
         self._batch: list[np.ndarray] = []
         self._lock = threading.RLock()
@@ -126,6 +139,8 @@ class Engine:
             t.start()
             self._threads.append(t)
         self._set_state("idle")
+        if self.cfg.fix.enabled:
+            self._start_fixer()
         if self.cfg.behavior.voice_wake:
             self._open_mic()
         if self.cfg.behavior.start_listening:
@@ -206,11 +221,49 @@ class Engine:
         self.listener.output_changed(output)
         return output
 
+    def _fix_status(self) -> str:
+        if not self.cfg.fix.enabled:
+            return "off"
+        if self.fixer is not None:
+            return "on"
+        return self.fix_state if self.fix_state in ("loading", "failed") else "off"
+
+    def _set_fix_state(self, state: str) -> None:
+        self.fix_state = state
+        self.listener.fix_changed(state)
+
+    def _start_fixer(self) -> None:
+        device = self.cfg.fix.device
+        if device == "auto":
+            device = "cuda" if self.transcriber.device == "cuda" else ""
+        if not device:
+            log.info("not fixing misheard words: Whisper isn't on the GPU (set [fix] device = \"cpu\" to force)")
+            self._set_fix_state("failed")
+            return
+        self._set_fix_state("loading")
+        threading.Thread(target=self._load_fixer, args=(device,), daemon=True, name="fixer").start()
+
+    def _load_fixer(self, device: str) -> None:
+        try:
+            fixer = self._fixer_factory(self.cfg.fix.model, device)
+            fixer.load()
+        except Exception as exc:
+            log.error("couldn't load the fixer model (%s); typing what Whisper hears", exc)
+            self.listener.error(f"Couldn't load the model that fixes misheard words: {exc}")
+            self._set_fix_state("failed")
+            return
+        self.fixer = fixer
+        self._set_fix_state(self._fix_status())
+
+    def _active_fixer(self):
+        return self.fixer if self.cfg.fix.enabled else None
+
     def status(self) -> str:
         parts = [self.state]
         if self.busy:
             parts.append("transcribing")
         parts.append(f"output={self.cfg.behavior.output}")
+        parts.append(f"fix={self._fix_status()}")
         parts.append(f"mode={self.cfg.behavior.mode}")
         if self.transcriber.model_name:
             parts.append(f"model={self.transcriber.model_name}@{self.transcriber.device}")
