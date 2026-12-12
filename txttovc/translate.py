@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import textproc
+from . import commands, textproc
 from .config import Config
 from .romanize import count_hindi_words, has_devanagari, romanize
 from .stt import Transcript
@@ -175,6 +175,10 @@ def recognize(transcriber, audio: np.ndarray, cfg: Config, prompt: str = "",
             text = textproc.clean(t.text, fillers=cfg.behavior.remove_fillers)
         else:
             log.info("English confirmed (%.2fs; as Hindi: %r)", hindi.elapsed, hindi.text)
+
+    if (fixer is not None and cfg.behavior.voice_commands
+            and commands.parse(text, cfg.commands, cfg.sites) is not None):
+        return Heard(text, t.language, False, t, text)  # a command: run it as heard, at once
 
     if output == "english":  # type English; just drop a spoken "convert into English"
         if t.language != "en":  # Hindi speech, read as Hindi (only with the fixer)

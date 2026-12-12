@@ -207,6 +207,16 @@ def test_english_mode_hindi_labelled_english_gets_english_from_both_readings():
     engine.shutdown()
 
 
+def test_commands_skip_the_fixer():
+    fixer = FakeFixer()
+    engine, kb, clip = make([("Press enter twice.", "en", "")], "english", fixer)
+    say(engine, 0)
+    wait_idle(engine)
+    assert fixer.calls == []
+    assert [e for e in kb.events if e[0] != "type"] == [("key", "enter", 2)]
+    engine.shutdown()
+
+
 def test_hindi_stays_as_heard_in_hinglish_and_converts_with_both_readings():
     hindi = "मैं कल आऊँगा।"
     fixer = FakeFixer(english={hindi: "I'll come tomorrow."})
