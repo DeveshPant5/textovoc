@@ -234,6 +234,27 @@ def test_hindi_stays_as_heard_in_hinglish_and_converts_with_both_readings():
     engine.shutdown()
 
 
+def test_turning_it_off_and_a_failed_load():
+    fixer = FakeFixer(fixes={"I want to by a phone.": "I want to buy a phone."})
+    engine, kb, clip = make([("I want to by a phone.", "en", "")], "hinglish", fixer)
+    assert "fix=on" in engine.status()
+    assert engine.handle_command("fix off") == "off"
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I want to by a phone."
+    assert fixer.calls == []
+    engine.shutdown()
+
+    errors = []
+    engine, kb, clip = make([("I want to by a phone.", "en", "")], "hinglish", FakeFixer(fail=True))
+    engine.listener.error = errors.append
+    assert engine.fix_state == "failed" and "fix=failed" in engine.status()
+    say(engine, 0)
+    wait_idle(engine)
+    assert typed(kb, clip) == "I want to by a phone."
+    engine.shutdown()
+
+
 def test_no_fixer_without_a_gpu():
     cfg = Config()
     cfg.behavior.sounds = False

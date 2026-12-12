@@ -224,6 +224,20 @@ class Engine:
         self.listener.output_changed(output)
         return output
 
+    def set_fix(self, enabled: bool, save: bool = True) -> str:
+        """Turn the fixer (misheard words, English from Hindi) on or off."""
+        self.cfg.fix.enabled = enabled
+        log.info("fixing misheard words: %s", "on" if enabled else "off")
+        if save and self._save_settings:
+            try:
+                save_setting("fix", "enabled", enabled)
+            except OSError as exc:
+                log.warning("couldn't save the choice: %s", exc)
+        if enabled and self.fixer is None and self.fix_state != "loading" and self.state != "loading":
+            self._start_fixer()
+        self._set_fix_state(self._fix_status())
+        return self.fix_state
+
     def _fix_status(self) -> str:
         if not self.cfg.fix.enabled:
             return "off"
@@ -277,6 +291,11 @@ class Engine:
         if command.startswith("output"):
             parts = command.split()
             return self.set_output(parts[1]) if len(parts) == 2 else self.cfg.behavior.output
+        if command.startswith("fix"):
+            parts = command.split()
+            if len(parts) == 2 and parts[1] in ("on", "off"):
+                return self.set_fix(parts[1] == "on")
+            return self._fix_status()
         actions = {"toggle": self.toggle, "start": self.start, "stop": self.stop,
                    "cancel": self.cancel, "status": self.status}
         fn = actions.get(command)
