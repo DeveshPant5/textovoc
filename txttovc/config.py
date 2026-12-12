@@ -76,6 +76,15 @@ class BehaviorConfig:
 
 
 @dataclass
+class FixConfig:
+    """A small language model that fixes words Whisper misheard (see fixer.py)."""
+
+    enabled: bool = True
+    model: str = "jncraton/Qwen3-1.7B-ct2-int8"  # Hugging Face id or a local folder (CTranslate2 format)
+    device: str = "auto"  # auto = on the GPU when Whisper runs there, else off | cuda | cpu
+
+
+@dataclass
 class ShortcutConfig:
     keys: str = "Meta+H"  # KDE global shortcut; "" disables it
     action: str = "toggle"  # toggle | hold
@@ -100,13 +109,14 @@ class Config:
     stt: SttConfig = field(default_factory=SttConfig)
     typing: TypingConfig = field(default_factory=TypingConfig)
     behavior: BehaviorConfig = field(default_factory=BehaviorConfig)
+    fix: FixConfig = field(default_factory=FixConfig)
     shortcut: ShortcutConfig = field(default_factory=ShortcutConfig)
     hotkey: HotkeyConfig = field(default_factory=HotkeyConfig)
     commands: dict[str, list[str]] = field(default_factory=dict)  # "phrase" = ["ctrl+t", "type:hi", "enter"]
     sites: dict[str, str] = field(default_factory=dict)  # "open <name>" targets (added to the defaults)
 
 
-SECTIONS = ("audio", "stt", "typing", "behavior", "shortcut", "hotkey")
+SECTIONS = ("audio", "stt", "typing", "behavior", "fix", "shortcut", "hotkey")
 
 
 def _coerce(value, default, where: str):
@@ -166,8 +176,9 @@ def validate(cfg: Config) -> None:
         raise ValueError("[behavior] mode must be 'live' or 'batch'")
     if cfg.behavior.output not in OUTPUTS:
         raise ValueError(f"[behavior] output must be one of: {', '.join(OUTPUTS)}")
-    if cfg.stt.device not in ("auto", "cuda", "cpu"):
-        raise ValueError("[stt] device must be 'auto', 'cuda' or 'cpu'")
+    for name, device in (("stt", cfg.stt.device), ("fix", cfg.fix.device)):
+        if device not in ("auto", "cuda", "cpu"):
+            raise ValueError(f"[{name}] device must be 'auto', 'cuda' or 'cpu'")
     for name, section in (("shortcut", cfg.shortcut), ("hotkey", cfg.hotkey)):
         if section.action not in ("toggle", "hold"):
             raise ValueError(f"[{name}] action must be 'toggle' or 'hold'")
